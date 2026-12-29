@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { createObdVpsServer } from './app';
 import { AuthRepository } from './authRepository';
 import { SqliteScanRepository } from './sqliteRepository';
+import { VehicleInfoService } from './vehicleInfoService';
 
 const port = Number(process.env.PORT ?? 4000);
 const host = process.env.HOST ?? '0.0.0.0';
@@ -21,6 +22,7 @@ const corsOrigin = process.env.CORS_ORIGIN?.trim() || '*';
 
 const repository = new SqliteScanRepository({ dbFilePath });
 const authRepository = new AuthRepository(dbFilePath);
+const vehicleInfoService = new VehicleInfoService({ dbFilePath });
 
 async function start(): Promise<void> {
   const migrated = await repository.migrateFromJsonIfNeeded(legacyJsonPath);
@@ -31,6 +33,7 @@ async function start(): Promise<void> {
   const server = createObdVpsServer({
     repository,
     authRepository,
+    vehicleInfoService,
     allowPublicRegister,
     webDistDir,
     apiKey,
@@ -49,6 +52,7 @@ async function start(): Promise<void> {
   const shutdown = () => {
     console.log('[OBDSystem VPS] Cerrando servidor...');
     server.close(() => {
+      vehicleInfoService.close();
       authRepository.close();
       repository.close();
       process.exit(0);

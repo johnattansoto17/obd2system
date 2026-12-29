@@ -14,11 +14,14 @@ import {
 import type { UrgencyLevel } from '../../src/types/obd';
 import type { AuthRepository, PublicUser } from './authRepository';
 import type { ScanRepository } from './repository';
+import type { VehicleInfoService } from './vehicleInfoService';
 
 export interface ObdServerOptions {
   repository: ScanRepository;
   /** Repositorio SQLite opcional de usuarios y sesiones */
   authRepository?: AuthRepository | null;
+  /** Servicio opcional de decodificación VIN + Recalls NHTSA con caché SQLite */
+  vehicleInfoService?: VehicleInfoService | null;
   /** Permite registro público cuando ya existe al menos un usuario (por defecto false) */
   allowPublicRegister?: boolean;
   /** Carpeta con el build estático de Expo Web (`npx expo export --platform web`) */
@@ -57,7 +60,7 @@ const MAX_BODY_BYTES = 1_048_576; // 1 MB
  * - Hosting estático del build Expo Web (`dist-web/`) con fallback SPA
  */
 export function createObdVpsServer(options: ObdServerOptions): Server {
-  const { repository, authRepository, webDistDir, apiKey } = options;
+  const { repository, authRepository, vehicleInfoService, webDistDir, apiKey } = options;
   const allowPublicRegister = Boolean(options.allowPublicRegister);
   const corsOrigin = options.corsOrigin ?? '*';
   const resolvedWebDir = webDistDir ? resolve(webDistDir) : null;
@@ -124,6 +127,22 @@ export function createObdVpsServer(options: ObdServerOptions): Server {
           sendJson(res, 401, {
             error: 'No autorizado. Inicia sesión o verifica el encabezado x-api-key.',
           });
+          return;
+        }
+
+        if (req.method === 'GET' && pathname.startsWith('/api/vehicle/vin/')) {
+          if (!vehicleInfoService) {
+            sendJson(res, 503, { error: 'Decodificador VIN no habilitado en este servidor.' });
+            return;
+          }
+          const vinParam = decodeURIComponent(pathname.slice('/api/vehicle/vin/'.length));
+          try {
+            const info = await vehicleInfoService.lookupVin(vinParam);
+            sendJson(res, 200, info);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Error al decodificar VIN.';
+            sendJson(res, msg.includes('17 caracteres') ? 400 : 502, { error: msg });
+          }
           return;
         }
 

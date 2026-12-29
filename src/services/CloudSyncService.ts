@@ -40,6 +40,34 @@ export interface AuthSessionResponse {
   user: CloudUser;
 }
 
+export interface VehicleLookupResult {
+  profile: {
+    vin: string;
+    make: string | null;
+    model: string | null;
+    year: number | null;
+    trim: string | null;
+    engineCylinders: number | null;
+    displacementL: number | null;
+    fuelType: string | null;
+    transmission: string | null;
+    driveType: string | null;
+    bodyClass: string | null;
+    plantCountry: string | null;
+    displayLabel: string;
+  };
+  recalls: Array<{
+    campaignNumber: string;
+    component: string;
+    summary: string;
+    consequence: string;
+    remedy: string;
+    reportReceivedDate: string | null;
+  }>;
+  cached: boolean;
+  fetchedAt: number;
+}
+
 const DEFAULT_TIMEOUT_MS = 8000;
 const AUTH_TOKEN_STORAGE_KEY = 'obdsystem_auth_token';
 let inMemoryAuthToken: string | null = null;
@@ -231,6 +259,14 @@ export class CloudSyncService {
       }).catch(() => undefined);
     }
     this.setStoredToken(null);
+  }
+
+  public async lookupVin(vin: string): Promise<VehicleLookupResult> {
+    const base = this.requireBaseUrl();
+    return this.requestJson<VehicleLookupResult>(
+      `${base}/api/vehicle/vin/${encodeURIComponent(vin.trim().toUpperCase())}`,
+      { method: 'GET' }
+    );
   }
 
   private getApiKey(): string | null {

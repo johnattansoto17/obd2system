@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { UrgencyBadge } from '../components/common/UrgencyBadge';
 import { LiveTelemetryCharts } from '../components/telemetry/LiveTelemetryCharts';
 import { ReadinessFreezeFrameCard } from '../components/telemetry/ReadinessFreezeFrameCard';
+import { VehicleProfileCard } from '../components/telemetry/VehicleProfileCard';
 import { VehicleZoneMap } from '../components/vehicle-map/VehicleZoneMap';
 import type { DiagnosticFinding } from '../diagnostics/DiagnosticRuleEngine';
 import { useDiagnosticStore } from '../store/useDiagnosticStore';
@@ -70,6 +71,8 @@ export function DashboardScreen({
         </View>
         <UrgencyBadge level={report.overallUrgency} />
       </View>
+
+      <VehicleProfileCard vin={report.vin} />
 
       <View style={styles.summaryCard}>
         <View style={styles.headerRow}>
