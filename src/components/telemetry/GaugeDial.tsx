@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
+import { COLORS, FONT_FAMILY, RADIUS } from '../../theme/tokens';
 
 interface GaugeDialProps {
   label: string;
@@ -31,8 +32,8 @@ function describeArc(cx: number, cy: number, r: number, startAngle: number, endA
 }
 
 /**
- * Reloj semicircular/270° SVG estilo tablero deportivo / Car Scanner.
- * 100% vector nativo con `react-native-svg` (funciona en iOS, Android y Web).
+ * Instrumento analógico de precisión (270°) con marcas radiales, aguja fina
+ * y lectura digital tabular en estilo cockpit automotriz.
  */
 export function GaugeDial({
   label,
@@ -41,15 +42,15 @@ export function GaugeDial({
   min,
   max,
   size = 152,
-  accentColor = '#38BDF8',
+  accentColor = COLORS.accent,
   dangerFrom,
   decimals = 0,
   subtitle,
 }: GaugeDialProps) {
   const cx = size / 2;
   const cy = size / 2;
-  const strokeWidth = Math.max(10, Math.round(size * 0.085));
-  const r = (size - strokeWidth) / 2 - 4;
+  const strokeWidth = Math.max(6, Math.round(size * 0.048));
+  const r = (size - strokeWidth) / 2 - 10;
   const startAngle = -135;
   const totalSweep = 270;
 
@@ -59,9 +60,9 @@ export function GaugeDial({
   const valueEndAngle = startAngle + totalSweep * ratio;
 
   const isDanger = dangerFrom !== undefined && value !== null && value >= dangerFrom;
-  const activeColor = isDanger ? '#F87171' : accentColor;
+  const activeColor = isDanger ? COLORS.danger : accentColor;
 
-  const needleTip = polarToCartesian(cx, cy, r - 6, valueEndAngle);
+  const needleTip = polarToCartesian(cx, cy, r - 9, valueEndAngle);
 
   const bgArc = describeArc(cx, cy, r, startAngle, startAngle + totalSweep);
   const valArc =
@@ -77,6 +78,16 @@ export function GaugeDial({
         )
       : '';
 
+  // 9 marcas radiales discretas tipo instrumento automotriz
+  const tickCount = 8;
+  const ticks = Array.from({ length: tickCount + 1 }, (_, i) => {
+    const angle = startAngle + (totalSweep * i) / tickCount;
+    const isMajor = i % 2 === 0;
+    const inner = polarToCartesian(cx, cy, r + (isMajor ? 2 : 4), angle);
+    const outer = polarToCartesian(cx, cy, r + (isMajor ? 9 : 7), angle);
+    return { inner, outer, isMajor, key: i };
+  });
+
   const formattedValue =
     value === null || !Number.isFinite(value)
       ? '—'
@@ -85,25 +96,44 @@ export function GaugeDial({
         : String(Math.round(value));
 
   return (
-    <View style={[styles.card, { width: size + 16 }]}>
-      <View style={{ width: size, height: size * 0.88, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={[styles.card, { width: size + 18 }]}>
+      <View style={{ width: size, height: size * 0.86, alignItems: 'center', justifyContent: 'center' }}>
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          {/* Marcas radiales */}
+          {ticks.map((t) => (
+            <Line
+              key={t.key}
+              x1={t.inner.x}
+              y1={t.inner.y}
+              x2={t.outer.x}
+              y2={t.outer.y}
+              stroke={t.isMajor ? '#334155' : '#1E293B'}
+              strokeWidth={t.isMajor ? 1.5 : 1}
+              strokeLinecap="round"
+            />
+          ))}
+
+          {/* Pista base */}
           <Path
             d={bgArc}
-            stroke="#1E293B"
+            stroke="#1A2230"
             strokeWidth={strokeWidth}
             strokeLinecap="round"
             fill="none"
           />
+
+          {/* Zona roja */}
           {dangerArc ? (
             <Path
               d={dangerArc}
-              stroke="rgba(248, 113, 113, 0.28)"
+              stroke="rgba(224, 85, 85, 0.30)"
               strokeWidth={strokeWidth}
               strokeLinecap="round"
               fill="none"
             />
           ) : null}
+
+          {/* Valor activo */}
           {valArc ? (
             <Path
               d={valArc}
@@ -113,23 +143,26 @@ export function GaugeDial({
               fill="none"
             />
           ) : null}
+
+          {/* Aguja de precisión */}
           {value !== null && (
             <>
               <Path
                 d={`M ${cx} ${cy} L ${needleTip.x.toFixed(2)} ${needleTip.y.toFixed(2)}`}
-                stroke={activeColor}
-                strokeWidth={3}
+                stroke="#E2E8F0"
+                strokeWidth={1.8}
                 strokeLinecap="round"
               />
-              <Circle cx={cx} cy={cy} r={6} fill="#0F172A" stroke={activeColor} strokeWidth={2.5} />
+              <Circle cx={cx} cy={cy} r={4.5} fill={COLORS.surface} stroke={activeColor} strokeWidth={2} />
             </>
           )}
         </Svg>
+
         <View style={[styles.centerReadout, { top: size * 0.56 }]}>
-          <Text style={[styles.valueText, { color: isDanger ? '#F87171' : '#F8FAFC' }]}>
+          <Text style={[styles.valueText, { color: isDanger ? COLORS.danger : COLORS.textPrimary }]}>
             {formattedValue}
           </Text>
-          <Text style={styles.unitText}>{unit}</Text>
+          <Text style={styles.unitText}>{unit.toUpperCase()}</Text>
         </View>
       </View>
 
@@ -141,11 +174,11 @@ export function GaugeDial({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#111827',
-    borderRadius: 18,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: '#1E293B',
-    paddingVertical: 10,
+    borderColor: COLORS.border,
+    paddingVertical: 12,
     paddingHorizontal: 8,
     alignItems: 'center',
   },
@@ -154,25 +187,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   valueText: {
-    fontSize: 24,
-    fontWeight: '800',
+    fontFamily: FONT_FAMILY.mono,
+    fontSize: 22,
+    fontWeight: '600',
+    letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
   },
   unitText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#94A3B8',
-    marginTop: -2,
+    fontFamily: FONT_FAMILY.mono,
+    fontSize: 9,
+    fontWeight: '600',
+    letterSpacing: 1.1,
+    color: COLORS.textMuted,
+    marginTop: 0,
   },
   label: {
+    fontFamily: FONT_FAMILY.sans,
     fontSize: 12,
-    fontWeight: '700',
-    color: '#E2E8F0',
-    marginTop: 2,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginTop: 4,
+    letterSpacing: 0.1,
   },
   subtitle: {
+    fontFamily: FONT_FAMILY.sans,
     fontSize: 10,
-    color: '#94A3B8',
-    marginTop: 1,
+    color: COLORS.textMuted,
+    marginTop: 2,
   },
 });

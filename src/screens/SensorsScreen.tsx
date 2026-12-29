@@ -8,8 +8,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { AppIcon } from '../components/common/AppIcon';
 import { ALL_STANDARD_PIDS, STANDARD_PID_REGISTRY } from '../protocol/ObdProtocolEngine';
 import { useDiagnosticStore } from '../store/useDiagnosticStore';
+import { COLORS, FONT_FAMILY, RADIUS } from '../theme/tokens';
 import type { PidCode, SensorCategory } from '../types/obd';
 import { confirmAction } from '../utils/confirmDialog';
 
@@ -85,14 +87,10 @@ export function SensorsScreen({
   const readableCount = Object.keys(sensorReadings).length;
   const isDemo = activeTransportType === 'mock_simulator';
 
-  const handleResetStats = () => {
-    resetSensorStats();
-  };
-
   const handleClearAllStats = () => {
     confirmAction(
       'Borrar toda la estadística',
-      'Se reiniciarán los valores Mín / Prom / Máx de todos los sensores, las gráficas en vivo y se borrará el historial local de escaneos. No afecta los códigos del carro.',
+      'Se reiniciarán los valores Mín / Prom / Máx de todos los sensores, las gráficas en vivo y el historial local de escaneos. No afecta los códigos del vehículo.',
       'Borrar todo',
       () => {
         void clearAllStatistics();
@@ -105,7 +103,8 @@ export function SensorsScreen({
       <View style={styles.inner}>
         <View style={styles.topRow}>
           <Pressable style={styles.backBtn} onPress={onBack}>
-            <Text style={styles.backText}>← Menú</Text>
+            <AppIcon name="arrowLeft" size={14} color={COLORS.textSecondary} />
+            <Text style={styles.backText}>Menú</Text>
           </Pressable>
           <View style={styles.navPills}>
             <Pressable style={styles.navPill} onPress={onOpenGauges}>
@@ -122,7 +121,7 @@ export function SensorsScreen({
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Todos los sensores</Text>
               <Text style={styles.subtitle}>
-                {isDemo ? 'SIMULADOR · ' : ''}
+                {isDemo ? 'Simulador · ' : ''}
                 {activeAdapterName ?? 'Sin adaptador'}
               </Text>
             </View>
@@ -130,7 +129,7 @@ export function SensorsScreen({
               <Text style={styles.countText}>
                 {readableCount}/{ALL_STANDARD_PIDS.length}
               </Text>
-              <Text style={styles.countSub}>activos</Text>
+              <Text style={styles.countSub}>ACTIVOS</Text>
             </View>
           </View>
 
@@ -141,20 +140,23 @@ export function SensorsScreen({
               disabled={isReadingAllSensors}
             >
               {isReadingAllSensors ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={COLORS.textPrimary} />
               ) : (
-                <Text style={styles.actionBtnText}>Leer ahora</Text>
+                <>
+                  <AppIcon name="refresh" size={12} color="#93C5FD" />
+                  <Text style={[styles.actionBtnText, { color: '#93C5FD' }]}>Leer ahora</Text>
+                </>
               )}
             </Pressable>
             <Pressable
               style={[styles.actionBtn, autoRefresh && styles.actionActive]}
               onPress={() => setAutoRefresh((v) => !v)}
             >
-              <Text style={styles.actionBtnText}>
-                {autoRefresh ? 'Auto: ON (3s)' : 'Auto: OFF'}
+              <Text style={[styles.actionBtnText, autoRefresh && { color: COLORS.ok }]}>
+                {autoRefresh ? 'Auto: 3s' : 'Auto: OFF'}
               </Text>
             </Pressable>
-            <Pressable style={styles.actionBtn} onPress={handleResetStats}>
+            <Pressable style={styles.actionBtn} onPress={resetSensorStats}>
               <Text style={styles.actionBtnText}>Reset Mín/Máx</Text>
             </Pressable>
           </View>
@@ -162,17 +164,17 @@ export function SensorsScreen({
 
         {statsNotice ? (
           <Pressable style={styles.noticeBox} onPress={clearStatsNotice}>
+            <AppIcon name="check" size={13} color={COLORS.ok} />
             <Text style={styles.noticeText}>{statsNotice}</Text>
           </Pressable>
         ) : null}
 
-        {/* Buscador y filtros */}
         <View style={styles.filterBox}>
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Buscar sensor o PID (ej. RPM, MAF, 010C, temp)..."
-            placeholderTextColor="#64748B"
+            placeholder="Filtrar por nombre o PID (ej. MAF, 010C, temp)..."
+            placeholderTextColor={COLORS.textMuted}
             style={styles.searchInput}
           />
           <ScrollView
@@ -198,14 +200,13 @@ export function SensorsScreen({
               style={[styles.chip, onlyReadable && styles.chipReadable]}
               onPress={() => setOnlyReadable((v) => !v)}
             >
-              <Text style={[styles.chipText, onlyReadable && styles.chipTextActive]}>
-                {onlyReadable ? '✓ Solo activos' : 'Solo activos'}
+              <Text style={[styles.chipText, onlyReadable && { color: COLORS.ok }]}>
+                {onlyReadable ? 'Solo activos' : 'Todos los PIDs'}
               </Text>
             </Pressable>
           </ScrollView>
         </View>
 
-        {/* Lista de sensores */}
         <View style={styles.sensorList}>
           {filteredPids.map((pid: PidCode) => {
             const def = STANDARD_PID_REGISTRY[pid];
@@ -221,9 +222,13 @@ export function SensorsScreen({
             }
 
             const dotColor =
-              status === 'ok' ? '#34D399' : status === 'warn' ? '#FBBF24' : '#475569';
+              status === 'ok' ? COLORS.ok : status === 'warn' ? COLORS.warn : COLORS.textMuted;
             const valueColor =
-              status === 'warn' ? '#FBBF24' : status === 'ok' ? '#F8FAFC' : '#64748B';
+              status === 'warn'
+                ? COLORS.warn
+                : status === 'ok'
+                  ? COLORS.textPrimary
+                  : COLORS.textMuted;
 
             return (
               <View key={pid} style={styles.sensorCard}>
@@ -235,7 +240,7 @@ export function SensorsScreen({
                     </View>
                     <View style={styles.sensorSubRow}>
                       <View style={styles.pidTag}>
-                        <Text style={styles.pidText}>PID {pid}</Text>
+                        <Text style={styles.pidText}>{pid}</Text>
                       </View>
                       <Text style={styles.hintText}>
                         {isUnsupported
@@ -249,15 +254,15 @@ export function SensorsScreen({
                     <Text style={[styles.valueText, { color: valueColor }]}>
                       {reading ? formatSensorVal(reading.value) : '—'}
                     </Text>
-                    <Text style={styles.unitText}>{def.unit}</Text>
+                    <Text style={styles.unitText}>{def.unit.toUpperCase()}</Text>
                   </View>
                 </View>
 
                 {stat ? (
                   <View style={styles.statsStrip}>
-                    <Text style={styles.statPill}>Mín: {formatSensorVal(stat.min)}</Text>
-                    <Text style={styles.statPill}>Prom: {formatSensorVal(stat.avg)}</Text>
-                    <Text style={styles.statPill}>Máx: {formatSensorVal(stat.max)}</Text>
+                    <Text style={styles.statPill}>MIN {formatSensorVal(stat.min)}</Text>
+                    <Text style={styles.statPill}>AVG {formatSensorVal(stat.avg)}</Text>
+                    <Text style={styles.statPill}>MAX {formatSensorVal(stat.max)}</Text>
                     <Text style={styles.statCount}>{stat.count} lect.</Text>
                   </View>
                 ) : null}
@@ -267,6 +272,7 @@ export function SensorsScreen({
         </View>
 
         <Pressable style={styles.dangerBtn} onPress={handleClearAllStats}>
+          <AppIcon name="trash" size={14} color={COLORS.danger} />
           <Text style={styles.dangerBtnText}>Borrar toda la estadística e historial</Text>
         </Pressable>
       </View>
@@ -280,152 +286,166 @@ function formatSensorVal(val: number): string {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, paddingBottom: 38, alignItems: 'center' },
-  inner: { width: '100%', maxWidth: 720, gap: 12 },
+  container: { padding: 18, paddingBottom: 42, alignItems: 'center' },
+  inner: { width: '100%', maxWidth: 740, gap: 12 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   backBtn: {
-    backgroundColor: '#111827',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#1E293B',
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 11,
     paddingVertical: 7,
   },
-  backText: { color: '#E2E8F0', fontSize: 12, fontWeight: '700' },
+  backText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textSecondary, fontSize: 12, fontWeight: '600' },
   navPills: { flexDirection: 'row', gap: 6 },
   navPill: {
-    backgroundColor: '#111827',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#1E293B',
-    borderRadius: 999,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  navPillText: { color: '#38BDF8', fontSize: 11, fontWeight: '700' },
+  navPillText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textSecondary, fontSize: 11, fontWeight: '500' },
   headerCard: {
-    backgroundColor: '#111827',
-    borderRadius: 18,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: '#1E293B',
-    padding: 16,
+    borderColor: COLORS.border,
+    padding: 15,
     gap: 12,
   },
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { fontSize: 22, fontWeight: '800', color: '#F8FAFC' },
-  subtitle: { fontSize: 12, color: '#94A3B8', marginTop: 2 },
+  title: { fontFamily: FONT_FAMILY.sans, fontSize: 20, fontWeight: '600', color: COLORS.textPrimary, letterSpacing: -0.3 },
+  subtitle: { fontFamily: FONT_FAMILY.sans, fontSize: 11.5, color: COLORS.textMuted, marginTop: 2 },
   countBadge: {
-    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    backgroundColor: COLORS.surfaceInset,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.4)',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     alignItems: 'center',
   },
-  countText: { color: '#38BDF8', fontSize: 16, fontWeight: '800' },
-  countSub: { color: '#BAE6FD', fontSize: 10, fontWeight: '600' },
-  actionRow: { flexDirection: 'row', gap: 8 },
+  countText: { fontFamily: FONT_FAMILY.mono, color: COLORS.textPrimary, fontSize: 14, fontWeight: '600' },
+  countSub: { fontFamily: FONT_FAMILY.mono, color: COLORS.textMuted, fontSize: 8.5, letterSpacing: 0.9 },
+  actionRow: { flexDirection: 'row', gap: 7 },
   actionBtn: {
     flex: 1,
-    backgroundColor: '#1E293B',
+    flexDirection: 'row',
+    gap: 5,
+    backgroundColor: COLORS.surfaceInset,
     borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 10,
-    paddingVertical: 9,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionPrimary: { backgroundColor: '#0284C7', borderColor: '#0284C7' },
-  actionActive: { backgroundColor: '#064E3B', borderColor: '#10B981' },
-  actionBtnText: { color: '#F8FAFC', fontSize: 11, fontWeight: '800' },
+  actionPrimary: { backgroundColor: COLORS.accentSoft, borderColor: COLORS.accentBorder },
+  actionActive: { backgroundColor: COLORS.okSoft, borderColor: COLORS.okBorder },
+  actionBtnText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textSecondary, fontSize: 11, fontWeight: '600' },
   noticeBox: {
-    backgroundColor: 'rgba(16, 185, 129, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.45)',
-    borderRadius: 12,
-    padding: 10,
-  },
-  noticeText: { color: '#A7F3D0', fontSize: 12, fontWeight: '700' },
-  filterBox: { gap: 8 },
-  searchInput: {
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#1E293B',
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    color: '#F8FAFC',
-    fontSize: 13,
-  },
-  chipsRow: { gap: 6, paddingVertical: 2 },
-  chip: {
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#1E293B',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  chipActive: { backgroundColor: '#0284C7', borderColor: '#0284C7' },
-  chipReadable: { backgroundColor: '#065F46', borderColor: '#10B981' },
-  chipText: { color: '#94A3B8', fontSize: 12, fontWeight: '700' },
-  chipTextActive: { color: '#FFFFFF' },
-  sensorList: { gap: 8 },
-  sensorCard: {
-    backgroundColor: '#111827',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#1E293B',
-    padding: 13,
-    gap: 8,
-  },
-  sensorTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  sensorMeta: { flex: 1, gap: 5 },
-  sensorTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
-  sensorLabel: { color: '#F1F5F9', fontSize: 13, fontWeight: '700', flex: 1 },
-  sensorSubRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  pidTag: {
-    backgroundColor: '#0F172A',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  pidText: { color: '#38BDF8', fontSize: 10, fontWeight: '800' },
-  hintText: { color: '#64748B', fontSize: 11 },
-  valueCol: { alignItems: 'flex-end', minWidth: 68 },
-  valueText: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  unitText: { color: '#94A3B8', fontSize: 10, fontWeight: '700' },
-  statsStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    backgroundColor: COLORS.okSoft,
+    borderWidth: 1,
+    borderColor: COLORS.okBorder,
+    borderRadius: RADIUS.md,
+    padding: 10,
+  },
+  noticeText: { flex: 1, fontFamily: FONT_FAMILY.sans, color: '#9BE5CA', fontSize: 11.5, fontWeight: '500' },
+  filterBox: { gap: 8 },
+  searchInput: {
+    fontFamily: FONT_FAMILY.sans,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    color: COLORS.textPrimary,
+    fontSize: 12.5,
+  },
+  chipsRow: { gap: 6, paddingVertical: 2 },
+  chip: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  chipActive: { backgroundColor: COLORS.surfaceElevated, borderColor: COLORS.borderStrong },
+  chipReadable: { backgroundColor: COLORS.okSoft, borderColor: COLORS.okBorder },
+  chipText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textMuted, fontSize: 11.5, fontWeight: '500' },
+  chipTextActive: { color: COLORS.textPrimary, fontWeight: '600' },
+  sensorList: { gap: 7 },
+  sensorCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 12,
+    gap: 8,
+  },
+  sensorTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  sensorMeta: { flex: 1, gap: 4 },
+  sensorTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  sensorLabel: { fontFamily: FONT_FAMILY.sans, color: COLORS.textPrimary, fontSize: 12.5, fontWeight: '500', flex: 1 },
+  sensorSubRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  pidTag: {
+    backgroundColor: COLORS.surfaceInset,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.xs,
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+  },
+  pidText: { fontFamily: FONT_FAMILY.mono, color: COLORS.accent, fontSize: 9.5, fontWeight: '600' },
+  hintText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textMuted, fontSize: 10.5 },
+  valueCol: { alignItems: 'flex-end', minWidth: 68 },
+  valueText: { fontFamily: FONT_FAMILY.mono, fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  unitText: { fontFamily: FONT_FAMILY.mono, color: COLORS.textMuted, fontSize: 9, fontWeight: '600', letterSpacing: 0.7 },
+  statsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingTop: 7,
     borderTopWidth: 1,
-    borderTopColor: '#1E293B',
+    borderTopColor: COLORS.border,
     flexWrap: 'wrap',
   },
   statPill: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    fontWeight: '600',
-    backgroundColor: '#0B1220',
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+    fontFamily: FONT_FAMILY.mono,
+    color: COLORS.textSecondary,
+    fontSize: 9.5,
+    backgroundColor: COLORS.surfaceInset,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.xs,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     fontVariant: ['tabular-nums'],
   },
-  statCount: { color: '#64748B', fontSize: 10, marginLeft: 'auto' },
+  statCount: { fontFamily: FONT_FAMILY.mono, color: COLORS.textMuted, fontSize: 9.5, marginLeft: 'auto' },
   dangerBtn: {
     marginTop: 6,
+    flexDirection: 'row',
+    gap: 7,
     borderWidth: 1,
-    borderColor: 'rgba(248, 113, 113, 0.5)',
-    backgroundColor: 'rgba(248, 113, 113, 0.1)',
-    borderRadius: 12,
-    paddingVertical: 12,
+    borderColor: COLORS.dangerBorder,
+    backgroundColor: COLORS.dangerSoft,
+    borderRadius: RADIUS.md,
+    paddingVertical: 11,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  dangerBtnText: { color: '#FCA5A5', fontSize: 12, fontWeight: '800' },
+  dangerBtnText: { fontFamily: FONT_FAMILY.sans, color: '#F3B4B4', fontSize: 12, fontWeight: '600' },
 });

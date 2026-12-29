@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { COLORS, ensureWebFontsLoaded } from './src/theme/tokens';
 import type { DiagnosticFinding } from './src/diagnostics/DiagnosticRuleEngine';
 import { ConnectionScreen } from './src/screens/ConnectionScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -31,6 +32,10 @@ export default function App() {
   const [pendingViewAfterConnect, setPendingViewAfterConnect] = useState<ActiveView>('hub');
   const [historyEntryId, setHistoryEntryId] = useState<string | null>(null);
   const prevStatusRef = useRef(connectionStatus);
+
+  useEffect(() => {
+    ensureWebFontsLoaded();
+  }, []);
 
   // Al establecerse una nueva conexión (WiFi, BLE o Demo), ir al destino solicitado o al Hub
   useEffect(() => {
@@ -128,5 +133,5 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0B1120' },
+  root: { flex: 1, backgroundColor: COLORS.bg },
 });

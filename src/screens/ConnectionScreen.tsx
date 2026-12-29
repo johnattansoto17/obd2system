@@ -8,7 +8,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { AppIcon } from '../components/common/AppIcon';
 import { useDiagnosticStore } from '../store/useDiagnosticStore';
+import { COLORS, FONT_FAMILY, RADIUS } from '../theme/tokens';
 import { MockSimulatorTransport } from '../transport';
 
 const SCENARIOS = MockSimulatorTransport.getAvailableScenarios();
@@ -57,25 +59,16 @@ export function ConnectionScreen({ onOpenHistory, onBack }: ConnectionScreenProp
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      <View style={styles.inner}>
       {onBack && (
-        <Pressable
-          onPress={onBack}
-          style={{
-            alignSelf: 'flex-start',
-            backgroundColor: '#111827',
-            borderWidth: 1,
-            borderColor: '#1E293B',
-            borderRadius: 10,
-            paddingHorizontal: 12,
-            paddingVertical: 7,
-          }}
-        >
-          <Text style={{ color: '#E2E8F0', fontSize: 12, fontWeight: '700' }}>← Menú</Text>
+        <Pressable onPress={onBack} style={styles.backBtn}>
+          <AppIcon name="arrowLeft" size={14} color={COLORS.textSecondary} />
+          <Text style={styles.backText}>Menú</Text>
         </Pressable>
       )}
-      <Text style={styles.title}>OBDSystem • Diagnóstico Inteligente</Text>
+      <Text style={styles.title}>Conexión ELM327</Text>
       <Text style={styles.subtitle}>
-        Conecta tu escáner ELM327 por Bluetooth BLE, WiFi TCP o prueba la correlación de fallas en Modo Demo.
+        Vincula tu adaptador por WiFi TCP, Bluetooth BLE o inicia una sesión en modo simulador.
       </Text>
 
       {/* Selector de canal */}
@@ -256,6 +249,7 @@ export function ConnectionScreen({ onOpenHistory, onBack }: ConnectionScreenProp
         </Text>
         {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
       </View>
+      </View>
     </ScrollView>
   );
 }
@@ -284,120 +278,139 @@ function formatSignalBars(bars: 1 | 2 | 3 | 4): string {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 18, gap: 14, backgroundColor: '#0B1120', flexGrow: 1 },
-  title: { color: '#F8FAFC', fontSize: 22, fontWeight: '800', marginTop: 8 },
-  subtitle: { color: '#94A3B8', fontSize: 13, lineHeight: 19 },
+  container: { padding: 18, paddingBottom: 42, backgroundColor: COLORS.bg, flexGrow: 1, alignItems: 'center' },
+  inner: { width: '100%', maxWidth: 740, gap: 14 },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+  },
+  backText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textSecondary, fontSize: 12, fontWeight: '600' },
+  title: { fontFamily: FONT_FAMILY.sans, color: COLORS.textPrimary, fontSize: 20, fontWeight: '600', letterSpacing: -0.3 },
+  subtitle: { fontFamily: FONT_FAMILY.sans, color: COLORS.textMuted, fontSize: 12.5, lineHeight: 18 },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#111827',
-    borderRadius: 12,
-    padding: 4,
+    backgroundColor: COLORS.surfaceInset,
+    borderRadius: RADIUS.md,
+    padding: 3,
     borderWidth: 1,
-    borderColor: '#1F2937',
-    gap: 4,
+    borderColor: COLORS.border,
+    gap: 3,
   },
   tabBtn: {
     flex: 1,
-    paddingVertical: 9,
-    borderRadius: 9,
+    paddingVertical: 8,
+    borderRadius: RADIUS.sm,
     alignItems: 'center',
   },
-  tabBtnActive: { backgroundColor: '#0284C7' },
-  tabBtnText: { color: '#94A3B8', fontSize: 12, fontWeight: '700' },
-  tabBtnTextActive: { color: '#FFFFFF' },
+  tabBtnActive: { backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.borderStrong },
+  tabBtnText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textMuted, fontSize: 12, fontWeight: '500' },
+  tabBtnTextActive: { color: COLORS.textPrimary, fontWeight: '600' },
   card: {
-    backgroundColor: '#111827',
-    borderRadius: 14,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
     padding: 15,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#1F2937',
+    borderColor: COLORS.border,
   },
-  cardTitle: { color: '#F1F5F9', fontSize: 16, fontWeight: '700' },
+  cardTitle: { fontFamily: FONT_FAMILY.sans, color: COLORS.textPrimary, fontSize: 14, fontWeight: '600' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   scenarioBtn: {
     padding: 12,
-    borderRadius: 10,
-    backgroundColor: '#1E293B',
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceInset,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: COLORS.border,
     gap: 4,
   },
-  scenarioBtnActive: { borderColor: '#38BDF8' },
-  scenarioCode: { color: '#F8FAFC', fontSize: 14, fontWeight: '700' },
-  scenarioSub: { color: '#CBD5E1', fontSize: 12, lineHeight: 17 },
-  vinHint: { color: '#64748B', fontSize: 11, marginTop: 2 },
+  scenarioBtnActive: { borderColor: COLORS.accentBorder, backgroundColor: COLORS.accentSoft },
+  scenarioCode: { fontFamily: FONT_FAMILY.sans, color: COLORS.textPrimary, fontSize: 13, fontWeight: '600' },
+  scenarioSub: { fontFamily: FONT_FAMILY.sans, color: COLORS.textSecondary, fontSize: 11.5, lineHeight: 16 },
+  vinHint: { fontFamily: FONT_FAMILY.mono, color: COLORS.textMuted, fontSize: 10, marginTop: 2 },
   primaryBtn: {
-    backgroundColor: '#0284C7',
-    paddingVertical: 12,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: COLORS.accentBorder,
+    paddingVertical: 11,
     paddingHorizontal: 14,
-    borderRadius: 10,
+    borderRadius: RADIUS.sm,
     alignItems: 'center',
   },
-  primaryBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+  primaryBtnText: { fontFamily: FONT_FAMILY.sans, color: '#93C5FD', fontWeight: '600', fontSize: 12.5 },
   filterPill: {
-    backgroundColor: '#1E293B',
+    backgroundColor: COLORS.surfaceInset,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: COLORS.border,
     paddingHorizontal: 10,
-    paddingVertical: 11,
-    borderRadius: 10,
+    paddingVertical: 10,
+    borderRadius: RADIUS.sm,
   },
-  filterPillActive: { borderColor: '#38BDF8' },
-  filterPillText: { color: '#E2E8F0', fontSize: 11, fontWeight: '700' },
+  filterPillActive: { borderColor: COLORS.accentBorder },
+  filterPillText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textSecondary, fontSize: 11, fontWeight: '500' },
   emptyListBox: {
-    backgroundColor: '#0F172A',
-    borderRadius: 10,
+    backgroundColor: COLORS.surfaceInset,
+    borderRadius: RADIUS.md,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: COLORS.border,
   },
   deviceList: { gap: 8 },
   deviceItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#1E293B',
-    borderRadius: 10,
+    backgroundColor: COLORS.surfaceInset,
+    borderRadius: RADIUS.md,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: COLORS.border,
     gap: 8,
   },
   deviceNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  deviceName: { color: '#F8FAFC', fontSize: 14, fontWeight: '700' },
+  deviceName: { fontFamily: FONT_FAMILY.sans, color: COLORS.textPrimary, fontSize: 13, fontWeight: '600' },
   obdTag: {
-    backgroundColor: '#0F3D2E',
+    backgroundColor: COLORS.okSoft,
+    borderWidth: 1,
+    borderColor: COLORS.okBorder,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: RADIUS.xs,
   },
-  obdTagText: { color: '#34D399', fontSize: 10, fontWeight: '800' },
-  deviceMeta: { color: '#94A3B8', fontSize: 11 },
-  connectAction: { color: '#38BDF8', fontSize: 12, fontWeight: '700' },
+  obdTagText: { fontFamily: FONT_FAMILY.mono, color: COLORS.ok, fontSize: 9, fontWeight: '600' },
+  deviceMeta: { fontFamily: FONT_FAMILY.mono, color: COLORS.textMuted, fontSize: 10.5 },
+  connectAction: { fontFamily: FONT_FAMILY.sans, color: COLORS.accent, fontSize: 12, fontWeight: '600' },
   inputRow: { flexDirection: 'row', gap: 10 },
-  inputLabel: { color: '#94A3B8', fontSize: 11, marginBottom: 4, fontWeight: '600' },
+  inputLabel: { fontFamily: FONT_FAMILY.mono, color: COLORS.textMuted, fontSize: 9.5, marginBottom: 4, fontWeight: '600', letterSpacing: 0.7 },
   input: {
-    backgroundColor: '#0F172A',
+    fontFamily: FONT_FAMILY.mono,
+    backgroundColor: COLORS.surfaceInset,
     borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 9,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 10,
     paddingVertical: 9,
-    color: '#F8FAFC',
-    fontSize: 14,
+    color: COLORS.textPrimary,
+    fontSize: 13,
   },
-  statusFooter: { gap: 8, paddingHorizontal: 4 },
+  statusFooter: { gap: 8, paddingHorizontal: 2 },
   historyBtn: {
-    backgroundColor: '#111827',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 10,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
     paddingVertical: 11,
     paddingHorizontal: 14,
     alignItems: 'center',
   },
-  historyBtnText: { color: '#38BDF8', fontSize: 13, fontWeight: '700' },
+  historyBtnText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textSecondary, fontSize: 12.5, fontWeight: '500' },
   helperText: { color: '#94A3B8', fontSize: 12, lineHeight: 17 },
   errorText: { color: '#F87171', fontSize: 12, lineHeight: 17 },
 });

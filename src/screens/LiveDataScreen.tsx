@@ -1,7 +1,9 @@
 import React, { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppIcon } from '../components/common/AppIcon';
 import { LiveTelemetryCharts } from '../components/telemetry/LiveTelemetryCharts';
 import { useDiagnosticStore } from '../store/useDiagnosticStore';
+import { COLORS, FONT_FAMILY, RADIUS } from '../theme/tokens';
 import type { PidCode } from '../types/obd';
 
 interface LiveDataScreenProps {
@@ -11,12 +13,12 @@ interface LiveDataScreenProps {
 }
 
 const LIVE_KPI_PIDS: Array<{ pid: PidCode; title: string; unit: string; color: string }> = [
-  { pid: '010C', title: 'RPM', unit: 'rpm', color: '#38BDF8' },
-  { pid: '0105', title: 'Refrigerante', unit: '°C', color: '#34D399' },
-  { pid: '0142', title: 'Voltaje', unit: 'V', color: '#60A5FA' },
-  { pid: '0110', title: 'MAF', unit: 'g/s', color: '#A78BFA' },
-  { pid: '0106', title: 'STFT B1', unit: '%', color: '#FBBF24' },
-  { pid: '0107', title: 'LTFT B1', unit: '%', color: '#F59E0B' },
+  { pid: '010C', title: 'RPM', unit: 'rpm', color: COLORS.accent },
+  { pid: '0105', title: 'REFRIGERANTE', unit: '°C', color: COLORS.ok },
+  { pid: '0142', title: 'VOLTAJE', unit: 'V', color: COLORS.accent },
+  { pid: '0110', title: 'MAF', unit: 'g/s', color: COLORS.steel },
+  { pid: '0106', title: 'STFT B1', unit: '%', color: COLORS.warn },
+  { pid: '0107', title: 'LTFT B1', unit: '%', color: COLORS.warn },
 ];
 
 export function LiveDataScreen({
@@ -52,7 +54,8 @@ export function LiveDataScreen({
       <View style={styles.inner}>
         <View style={styles.topRow}>
           <Pressable style={styles.backBtn} onPress={onBack}>
-            <Text style={styles.backText}>← Menú</Text>
+            <AppIcon name="arrowLeft" size={14} color={COLORS.textSecondary} />
+            <Text style={styles.backText}>Menú</Text>
           </Pressable>
           <View style={styles.navPills}>
             <Pressable style={styles.navPill} onPress={onOpenGauges}>
@@ -68,7 +71,7 @@ export function LiveDataScreen({
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>Datos en tiempo real</Text>
             <Text style={styles.subtitle}>
-              {isDemo ? 'SIMULADOR · ' : ''}
+              {isDemo ? 'Simulador · ' : ''}
               {activeAdapterName ?? 'Sin adaptador'} · {telemetryHistory.length} muestras
             </Text>
           </View>
@@ -77,9 +80,15 @@ export function LiveDataScreen({
               style={[styles.ctrlBtn, isLivePolling && styles.ctrlBtnPause]}
               onPress={() => (isLivePolling ? stopLivePolling() : startLivePolling(1000))}
             >
+              <AppIcon
+                name={isLivePolling ? 'pause' : 'play'}
+                size={12}
+                color={COLORS.textPrimary}
+              />
               <Text style={styles.ctrlBtnText}>{isLivePolling ? 'Pausar' : 'Reanudar'}</Text>
             </Pressable>
             <Pressable style={styles.ctrlBtnGhost} onPress={resetSensorStats}>
+              <AppIcon name="refresh" size={12} color={COLORS.textSecondary} />
               <Text style={styles.ctrlBtnGhostText}>Limpiar</Text>
             </Pressable>
           </View>
@@ -87,11 +96,11 @@ export function LiveDataScreen({
 
         {statsNotice ? (
           <Pressable style={styles.noticeBox} onPress={clearStatsNotice}>
+            <AppIcon name="check" size={13} color={COLORS.ok} />
             <Text style={styles.noticeText}>{statsNotice}</Text>
           </Pressable>
         ) : null}
 
-        {/* Tarjetas KPI con Mín / Prom / Máx */}
         <View style={styles.kpiGrid}>
           {LIVE_KPI_PIDS.map((item) => {
             const val = sensorReadings[item.pid]?.value ?? null;
@@ -99,21 +108,20 @@ export function LiveDataScreen({
             return (
               <View key={item.pid} style={styles.kpiCard}>
                 <Text style={styles.kpiTitle}>{item.title}</Text>
-                <Text style={[styles.kpiVal, { color: item.color }]}>
+                <Text style={[styles.kpiVal, { color: val !== null ? item.color : COLORS.textMuted }]}>
                   {val !== null ? formatNum(val) : '—'}{' '}
                   <Text style={styles.kpiUnit}>{item.unit}</Text>
                 </Text>
                 <Text style={styles.kpiMeta}>
                   {st
-                    ? `Mín ${formatNum(st.min)} · Máx ${formatNum(st.max)}`
-                    : 'Esperando lectura'}
+                    ? `MIN ${formatNum(st.min)} · MAX ${formatNum(st.max)}`
+                    : 'Sin lectura'}
                 </Text>
               </View>
             );
           })}
         </View>
 
-        {/* Gráficas SVG en vivo */}
         <LiveTelemetryCharts
           history={telemetryHistory}
           isLivePolling={isLivePolling}
@@ -130,85 +138,95 @@ function formatNum(v: number): string {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, paddingBottom: 38, alignItems: 'center' },
-  inner: { width: '100%', maxWidth: 720, gap: 12 },
+  container: { padding: 18, paddingBottom: 42, alignItems: 'center' },
+  inner: { width: '100%', maxWidth: 740, gap: 12 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   backBtn: {
-    backgroundColor: '#111827',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#1E293B',
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 11,
     paddingVertical: 7,
   },
-  backText: { color: '#E2E8F0', fontSize: 12, fontWeight: '700' },
+  backText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textSecondary, fontSize: 12, fontWeight: '600' },
   navPills: { flexDirection: 'row', gap: 6 },
   navPill: {
-    backgroundColor: '#111827',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#1E293B',
-    borderRadius: 999,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  navPillText: { color: '#38BDF8', fontSize: 11, fontWeight: '700' },
+  navPillText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textSecondary, fontSize: 11, fontWeight: '500' },
   headerCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    backgroundColor: '#111827',
-    borderRadius: 18,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: COLORS.border,
     padding: 15,
     flexWrap: 'wrap',
   },
-  title: { fontSize: 21, fontWeight: '800', color: '#F8FAFC' },
-  subtitle: { fontSize: 12, color: '#94A3B8', marginTop: 2 },
+  title: { fontFamily: FONT_FAMILY.sans, fontSize: 20, fontWeight: '600', color: COLORS.textPrimary, letterSpacing: -0.3 },
+  subtitle: { fontFamily: FONT_FAMILY.sans, fontSize: 11.5, color: COLORS.textMuted, marginTop: 2 },
   headerBtns: { flexDirection: 'row', gap: 6 },
   ctrlBtn: {
-    backgroundColor: '#0284C7',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  ctrlBtnPause: { backgroundColor: '#1E293B', borderWidth: 1, borderColor: '#334155' },
-  ctrlBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  ctrlBtnGhost: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.accentSoft,
     borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 10,
+    borderColor: COLORS.accentBorder,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 11,
-    paddingVertical: 8,
+    paddingVertical: 7,
   },
-  ctrlBtnGhostText: { color: '#CBD5E1', fontSize: 12, fontWeight: '700' },
-  noticeBox: {
-    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+  ctrlBtnPause: { backgroundColor: COLORS.surfaceElevated, borderColor: COLORS.borderStrong },
+  ctrlBtnText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textPrimary, fontSize: 11.5, fontWeight: '600' },
+  ctrlBtnGhost: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.45)',
-    borderRadius: 12,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceInset,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  ctrlBtnGhostText: { fontFamily: FONT_FAMILY.sans, color: COLORS.textSecondary, fontSize: 11.5, fontWeight: '500' },
+  noticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.okSoft,
+    borderWidth: 1,
+    borderColor: COLORS.okBorder,
+    borderRadius: RADIUS.md,
     padding: 10,
   },
-  noticeText: { color: '#A7F3D0', fontSize: 12, fontWeight: '700' },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
+  noticeText: { flex: 1, fontFamily: FONT_FAMILY.sans, color: '#9BE5CA', fontSize: 11.5, fontWeight: '500' },
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
   kpiCard: {
-    width: '31.5%',
+    width: '31.8%',
     minWidth: 102,
-    backgroundColor: '#111827',
-    borderRadius: 14,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: COLORS.border,
     padding: 11,
-    gap: 2,
+    gap: 3,
   },
-  kpiTitle: { color: '#94A3B8', fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
-  kpiVal: { fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  kpiUnit: { fontSize: 11, color: '#94A3B8', fontWeight: '600' },
-  kpiMeta: { color: '#64748B', fontSize: 9, fontWeight: '600' },
+  kpiTitle: { fontFamily: FONT_FAMILY.mono, color: COLORS.textMuted, fontSize: 9, fontWeight: '600', letterSpacing: 0.9 },
+  kpiVal: { fontFamily: FONT_FAMILY.mono, fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  kpiUnit: { fontSize: 10, color: COLORS.textMuted, fontWeight: '500' },
+  kpiMeta: { fontFamily: FONT_FAMILY.mono, color: COLORS.textMuted, fontSize: 9 },
 });

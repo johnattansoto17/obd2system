@@ -1,8 +1,11 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppIcon } from '../components/common/AppIcon';
+import type { AppIconName } from '../components/common/AppIcon';
 import { OtherLightsInfoCard } from '../components/telemetry/OtherLightsInfoCard';
 import { ALL_STANDARD_PIDS } from '../protocol/ObdProtocolEngine';
 import { useDiagnosticStore } from '../store/useDiagnosticStore';
+import { COLORS, FONT_FAMILY, RADIUS } from '../theme/tokens';
 import { confirmAction } from '../utils/confirmDialog';
 
 interface HomeHubScreenProps {
@@ -16,8 +19,7 @@ interface HomeHubScreenProps {
 }
 
 /**
- * Menú principal gráfico estilo Car Scanner:
- * Se muestra directo al abrir la app (conectado o desconectado).
+ * Menú principal de estética sobria / instrumento automotriz de precisión.
  */
 export function HomeHubScreen({
   onOpenGauges,
@@ -54,7 +56,7 @@ export function HomeHubScreen({
   const handleClearAllStats = () => {
     confirmAction(
       'Borrar toda la estadística',
-      'Se reiniciarán los valores Mín / Prom / Máx de todos los sensores, las gráficas en vivo y se borrará todo el historial local de escaneos. No afecta los códigos del carro.',
+      'Se reiniciarán los valores Mín / Prom / Máx de todos los sensores, las gráficas en vivo y el historial local de escaneos. No afecta los códigos del vehículo.',
       'Borrar todo',
       () => {
         void clearAllStatistics();
@@ -65,50 +67,69 @@ export function HomeHubScreen({
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.inner}>
-        {/* Cabecera principal */}
+        {/* Barra superior de marca y estado */}
         <View style={styles.headerCard}>
-          <View style={styles.flexOne}>
-            <Text style={styles.brand}>OBDSystem</Text>
-            <View style={styles.statusRow}>
-              <View
-                style={[
-                  styles.dot,
-                  !isConnected ? styles.dotOff : isDemo ? styles.dotDemo : styles.dotReal,
-                ]}
-              />
-              <Text style={styles.statusText}>
-                {!isConnected
-                  ? 'Sin escáner conectado'
-                  : isDemo
-                    ? 'SIMULADOR (Datos de prueba)'
-                    : activeAdapterName ?? 'Conectado'}
+          <View style={styles.brandGroup}>
+            <View style={styles.brandMark}>
+              <AppIcon name="brand" size={18} color={COLORS.accent} strokeWidth={1.7} />
+            </View>
+            <View style={styles.flexOne}>
+              <Text style={styles.brand}>
+                OBD<Text style={styles.brandLight}>SYSTEM</Text>
               </Text>
+              <View style={styles.statusRow}>
+                <View
+                  style={[
+                    styles.dot,
+                    !isConnected
+                      ? styles.dotOff
+                      : isDemo
+                        ? styles.dotDemo
+                        : styles.dotReal,
+                  ]}
+                />
+                <Text style={styles.statusText} numberOfLines={1}>
+                  {!isConnected
+                    ? 'Sin escáner vinculado'
+                    : isDemo
+                      ? 'Modo simulador'
+                      : activeAdapterName ?? 'Conectado'}
+                </Text>
+              </View>
             </View>
           </View>
+
           {isConnected ? (
-            <Pressable style={styles.disconnectBtn} onPress={() => void disconnect()}>
-              <Text style={styles.disconnectText}>Desconectar</Text>
+            <Pressable style={styles.ghostActionBtn} onPress={() => void disconnect()}>
+              <Text style={styles.ghostActionText}>Desconectar</Text>
             </Pressable>
           ) : (
-            <Pressable style={styles.connectBtn} onPress={onOpenConnection}>
-              <Text style={styles.connectBtnText}>Conectar</Text>
+            <Pressable style={styles.primaryActionBtn} onPress={onOpenConnection}>
+              <Text style={styles.primaryActionText}>Conectar</Text>
             </Pressable>
           )}
         </View>
 
-        {/* Barra rápida cuando no estás conectado */}
+        {/* Acceso rápido cuando no hay escáner conectado */}
         {!isConnected && (
           <View style={styles.quickConnectRow}>
-            <Pressable style={styles.quickWifiBtn} onPress={onOpenConnection}>
-              <Text style={styles.quickWifiTitle}>Conectar ELM327 WiFi</Text>
-              <Text style={styles.quickWifiSub}>192.168.0.10:35000 · Bluetooth BLE</Text>
+            <Pressable style={styles.quickPrimaryCard} onPress={onOpenConnection}>
+              <View style={styles.quickIconWrap}>
+                <AppIcon name="wifi" size={16} color={COLORS.accent} />
+              </View>
+              <View style={styles.flexOne}>
+                <Text style={styles.quickTitle}>Conectar escáner ELM327</Text>
+                <Text style={styles.quickSub}>192.168.0.10:35000 · WiFi TCP / BLE</Text>
+              </View>
+              <AppIcon name="arrowRight" size={15} color={COLORS.textMuted} />
             </Pressable>
+
             <Pressable
-              style={styles.quickDemoBtn}
+              style={styles.quickDemoCard}
               onPress={() => void connectDemo('lean_maf_dirty')}
             >
-              <Text style={styles.quickDemoTitle}>Ver Demo</Text>
-              <Text style={styles.quickDemoSub}>Probar todo</Text>
+              <AppIcon name="play" size={14} color={COLORS.textPrimary} />
+              <Text style={styles.quickDemoTitle}>Demo</Text>
             </Pressable>
           </View>
         )}
@@ -120,98 +141,112 @@ export function HomeHubScreen({
               void disconnect().then(() => onOpenConnection());
             }}
           >
+            <View style={styles.demoDot} />
             <Text style={styles.demoStripText}>
-              Estás en SIMULADOR (datos de prueba). Toca aquí para conectar tu escáner WiFi real →
+              Sesión en simulador. Toca para vincular tu escáner WiFi real.
             </Text>
+            <AppIcon name="arrowRight" size={14} color={COLORS.warn} />
           </Pressable>
         )}
 
         {statsNotice ? (
           <Pressable style={styles.noticeBox} onPress={clearStatsNotice}>
+            <AppIcon name="check" size={14} color={COLORS.ok} />
             <Text style={styles.noticeText}>{statsNotice}</Text>
           </Pressable>
         ) : null}
 
-        <Text style={styles.sectionLabel}>MONITOREO Y DIAGNÓSTICO</Text>
+        <Text style={styles.sectionLabel}>INSTRUMENTACIÓN Y DIAGNÓSTICO</Text>
 
-        {/* Grid 2x3 de tarjetas principales */}
+        {/* Cuadrícula sobria 2×3 */}
         <View style={styles.grid}>
           <HubTile
-            accent="#38BDF8"
+            icon="gauge"
             badge="RELOJES"
-            icon="◉"
             title="Tablero de instrumentos"
-            subtitle="Agujas SVG de RPM, Velocidad, Temp., Voltaje y Carga"
+            subtitle="Indicadores analógicos de RPM, velocidad, temperatura y carga."
             onPress={onOpenGauges}
           />
           <HubTile
-            accent="#22D3EE"
-            badge={telemetryHistory.length > 0 ? `${telemetryHistory.length} PTS` : 'GRÁFICAS'}
-            icon="∿"
+            icon="activity"
+            badge={telemetryHistory.length > 0 ? `${telemetryHistory.length} PTS` : 'EN VIVO'}
             title="Datos en tiempo real"
-            subtitle="Curvas en vivo, promedios y valores Mín / Máx"
+            subtitle="Curvas de telemetría continua con registros Mín y Máx."
             onPress={onOpenLiveData}
           />
           <HubTile
-            accent="#818CF8"
+            icon="sensors"
             badge={
               isConnected
                 ? `${readableSensors}/${ALL_STANDARD_PIDS.length}`
                 : `${ALL_STANDARD_PIDS.length} PIDS`
             }
-            icon="⊞"
             title="Todos los sensores"
-            subtitle="Lista completa con búsqueda, filtros y Mín/Máx"
+            subtitle="Catálogo completo con búsqueda, categorías y estadísticas."
             onPress={onOpenSensors}
           />
           <HubTile
-            accent={isConnected ? (totalFaults > 0 ? '#F87171' : '#34D399') : '#F59E0B'}
+            icon="alert"
+            accent={
+              isConnected
+                ? totalFaults > 0
+                  ? COLORS.danger
+                  : COLORS.ok
+                : COLORS.warn
+            }
+            highlightBorder={isConnected && totalFaults > 0}
             badge={
               isConnected
                 ? totalFaults > 0
-                  ? `${totalFaults} FALLA${totalFaults === 1 ? '' : 'S'}`
-                  : 'LIMPIO'
+                  ? `${totalFaults} DTC`
+                  : 'OK'
                 : '03/07/0A'
             }
-            icon="▲"
             title="Fallas (DTCs)"
-            subtitle="Activas, pendientes y permanentes + borrar (04)"
+            subtitle="Códigos activos, pendientes y permanentes. Borrado Modo 04."
             onPress={onOpenFaults}
           />
           <HubTile
-            accent="#34D399"
-            badge="GUÍA"
-            icon="✦"
-            title="Diagnóstico inteligente"
-            subtitle="Mapa del vehículo, qué tiene y pasos claros"
+            icon="diagnostics"
+            badge="ANÁLISIS"
+            title="Diagnóstico guiado"
+            subtitle="Mapa de sistemas, causa probable y plan de revisión."
             onPress={onOpenDiagnosis}
           />
           <HubTile
-            accent="#A78BFA"
+            icon="history"
             badge={`${scanHistory.length}`}
-            icon="☰"
             title="Historial y reportes"
-            subtitle="Antes vs. Después y compartir al mecánico"
+            subtitle="Comparativa antes/después e informe técnico compartible."
             onPress={onOpenHistory}
           />
         </View>
 
-        <Text style={styles.sectionLabel}>CONFIGURACIÓN Y ESTADÍSTICA</Text>
+        <Text style={styles.sectionLabel}>SISTEMA</Text>
 
         <View style={styles.utilityRow}>
           <Pressable style={styles.utilityCard} onPress={onOpenConnection}>
-            <Text style={styles.utilityIcon}>⚙</Text>
-            <View style={{ flex: 1 }}>
+            <View style={styles.utilityIconBox}>
+              <AppIcon name="settings" size={16} color={COLORS.steel} />
+            </View>
+            <View style={styles.flexOne}>
               <Text style={styles.utilityTitle}>Conexión</Text>
-              <Text style={styles.utilitySub}>WiFi TCP, BLE o Demo</Text>
+              <Text style={styles.utilitySub}>WiFi TCP · BLE · Simulador</Text>
             </View>
           </Pressable>
 
-          <Pressable style={[styles.utilityCard, styles.utilityDanger]} onPress={handleClearAllStats}>
-            <Text style={[styles.utilityIcon, { color: '#F87171' }]}>🗑</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.utilityTitle, { color: '#FCA5A5' }]}>Borrar estadística</Text>
-              <Text style={styles.utilitySub}>Sensores, gráficas e historial</Text>
+          <Pressable
+            style={[styles.utilityCard, styles.utilityDanger]}
+            onPress={handleClearAllStats}
+          >
+            <View style={[styles.utilityIconBox, styles.utilityIconDanger]}>
+              <AppIcon name="trash" size={16} color={COLORS.danger} />
+            </View>
+            <View style={styles.flexOne}>
+              <Text style={[styles.utilityTitle, { color: '#F3B4B4' }]}>
+                Borrar estadística
+              </Text>
+              <Text style={styles.utilitySub}>Mín/Máx, gráficas e historial</Text>
             </View>
           </Pressable>
         </View>
@@ -223,30 +258,49 @@ export function HomeHubScreen({
 }
 
 function HubTile({
-  accent,
-  badge,
   icon,
+  badge,
   title,
   subtitle,
+  accent,
+  highlightBorder,
   onPress,
 }: {
-  accent: string;
+  icon: AppIconName;
   badge: string;
-  icon: string;
   title: string;
   subtitle: string;
+  accent?: string;
+  highlightBorder?: boolean;
   onPress: () => void;
 }) {
+  const iconColor = accent ?? COLORS.textPrimary;
+  const badgeColor = accent ?? COLORS.textSecondary;
+
   return (
-    <Pressable style={styles.tile} onPress={onPress}>
+    <Pressable
+      style={[
+        styles.tile,
+        highlightBorder && { borderColor: COLORS.dangerBorder },
+      ]}
+      onPress={onPress}
+    >
       <View style={styles.tileTop}>
-        <View style={[styles.iconCircle, { backgroundColor: `${accent}22`, borderColor: `${accent}66` }]}>
-          <Text style={[styles.iconText, { color: accent }]}>{icon}</Text>
+        <View style={styles.iconBox}>
+          <AppIcon name={icon} size={17} color={iconColor} strokeWidth={1.6} />
         </View>
-        <View style={[styles.badge, { backgroundColor: `${accent}22` }]}>
-          <Text style={[styles.badgeText, { color: accent }]}>{badge}</Text>
+        <View
+          style={[
+            styles.badge,
+            accent
+              ? { borderColor: `${accent}44`, backgroundColor: `${accent}14` }
+              : null,
+          ]}
+        >
+          <Text style={[styles.badgeText, { color: badgeColor }]}>{badge}</Text>
         </View>
       </View>
+
       <View style={styles.tileCopy}>
         <Text style={styles.tileTitle}>{title}</Text>
         <Text style={styles.tileSub}>{subtitle}</Text>
@@ -257,13 +311,13 @@ function HubTile({
 
 const styles = StyleSheet.create({
   container: {
-    padding: 16,
-    paddingBottom: 38,
+    padding: 18,
+    paddingBottom: 42,
     alignItems: 'center',
   },
   inner: {
     width: '100%',
-    maxWidth: 720,
+    maxWidth: 740,
     gap: 12,
   },
   flexOne: {
@@ -273,93 +327,188 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: '#111827',
-    borderRadius: 18,
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: '#1E293B',
-    padding: 16,
+    borderColor: COLORS.border,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  brandGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  brandMark: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   brand: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#F8FAFC',
-    letterSpacing: 0.2,
+    fontFamily: FONT_FAMILY.sans,
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    letterSpacing: 1.8,
+  },
+  brandLight: {
+    fontWeight: '400',
+    color: COLORS.textSecondary,
   },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 4,
+    marginTop: 3,
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  dotOff: { backgroundColor: '#64748B' },
-  dotDemo: { backgroundColor: '#FBBF24' },
-  dotReal: { backgroundColor: '#34D399' },
-  statusText: { fontSize: 12, fontWeight: '600', color: '#CBD5E1' },
-  connectBtn: {
-    backgroundColor: '#0284C7',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  dotOff: { backgroundColor: COLORS.textMuted },
+  dotDemo: { backgroundColor: COLORS.warn },
+  dotReal: { backgroundColor: COLORS.ok },
+  statusText: {
+    fontFamily: FONT_FAMILY.sans,
+    fontSize: 11,
+    fontWeight: '500',
+    color: COLORS.textSecondary,
   },
-  connectBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
-  disconnectBtn: {
+  primaryActionBtn: {
+    backgroundColor: COLORS.accentSoft,
     borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#0B1220',
-    borderRadius: 10,
+    borderColor: COLORS.accentBorder,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+  },
+  primaryActionText: {
+    fontFamily: FONT_FAMILY.sans,
+    color: '#93C5FD',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  ghostActionBtn: {
+    backgroundColor: COLORS.surfaceInset,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 11,
     paddingVertical: 7,
   },
-  disconnectText: { color: '#E2E8F0', fontSize: 11, fontWeight: '700' },
-  quickConnectRow: { flexDirection: 'row', gap: 10 },
-  quickWifiBtn: {
-    flex: 2,
-    backgroundColor: '#0284C7',
-    borderRadius: 16,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
+  ghostActionText: {
+    fontFamily: FONT_FAMILY.sans,
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
   },
-  quickWifiTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  quickWifiSub: { color: '#BAE6FD', fontSize: 11, marginTop: 2 },
-  quickDemoBtn: {
-    flex: 1,
-    backgroundColor: '#1E293B',
+  quickConnectRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  quickPrimaryCard: {
+    flex: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 16,
-    paddingVertical: 13,
-    paddingHorizontal: 12,
+    borderColor: COLORS.accentBorder,
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  quickIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickTitle: {
+    fontFamily: FONT_FAMILY.sans,
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  quickSub: {
+    fontFamily: FONT_FAMILY.mono,
+    color: COLORS.textMuted,
+    fontSize: 10,
+    marginTop: 2,
+  },
+  quickDemoCard: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 10,
   },
-  quickDemoTitle: { color: '#F8FAFC', fontSize: 13, fontWeight: '800' },
-  quickDemoSub: { color: '#94A3B8', fontSize: 10, marginTop: 2 },
+  quickDemoTitle: {
+    fontFamily: FONT_FAMILY.sans,
+    color: COLORS.textPrimary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
   demoStrip: {
-    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.warnSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.5)',
-    borderRadius: 12,
+    borderColor: COLORS.warnBorder,
+    borderRadius: RADIUS.md,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 9,
   },
-  demoStripText: { color: '#FDE68A', fontSize: 12, fontWeight: '700' },
+  demoDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.warn,
+  },
+  demoStripText: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.sans,
+    color: '#F3D08B',
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
   noticeBox: {
-    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.okSoft,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.45)',
-    borderRadius: 12,
+    borderColor: COLORS.okBorder,
+    borderRadius: RADIUS.md,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 9,
   },
-  noticeText: { color: '#A7F3D0', fontSize: 12, fontWeight: '700' },
+  noticeText: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.sans,
+    color: '#9BE5CA',
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
   sectionLabel: {
-    color: '#64748B',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-    marginTop: 4,
+    fontFamily: FONT_FAMILY.mono,
+    color: COLORS.textMuted,
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 1.4,
+    marginTop: 6,
     paddingHorizontal: 2,
   },
   grid: {
@@ -369,40 +518,62 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   tile: {
-    width: '48.3%',
-    backgroundColor: '#111827',
-    borderRadius: 18,
+    width: '48.6%',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: COLORS.border,
     padding: 15,
-    minHeight: 140,
+    minHeight: 132,
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 14,
   },
   tileTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 8,
   },
-  iconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+  iconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
+    borderColor: COLORS.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconText: { fontSize: 20, fontWeight: '800' },
   badge: {
-    borderRadius: 999,
-    paddingHorizontal: 8,
+    borderRadius: RADIUS.xs,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surfaceInset,
+    paddingHorizontal: 7,
     paddingVertical: 3,
   },
-  badgeText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.4 },
-  tileCopy: { gap: 3 },
-  tileTitle: { fontSize: 14, fontWeight: '800', color: '#F8FAFC' },
-  tileSub: { fontSize: 11, color: '#94A3B8', lineHeight: 15 },
+  badgeText: {
+    fontFamily: FONT_FAMILY.mono,
+    fontSize: 9.5,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+  },
+  tileCopy: {
+    gap: 4,
+  },
+  tileTitle: {
+    fontFamily: FONT_FAMILY.sans,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    letterSpacing: -0.1,
+  },
+  tileSub: {
+    fontFamily: FONT_FAMILY.sans,
+    fontSize: 11.5,
+    color: COLORS.textSecondary,
+    lineHeight: 16,
+  },
   utilityRow: {
     flexDirection: 'row',
     gap: 10,
@@ -411,29 +582,40 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#111827',
+    gap: 11,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#1E293B',
-    borderRadius: 16,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
     padding: 13,
   },
   utilityDanger: {
-    borderColor: 'rgba(248, 113, 113, 0.35)',
-    backgroundColor: 'rgba(248, 113, 113, 0.06)',
+    borderColor: COLORS.dangerBorder,
   },
-  utilityIcon: {
-    fontSize: 20,
-    color: '#94A3B8',
+  utilityIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  utilityIconDanger: {
+    backgroundColor: COLORS.dangerSoft,
+    borderColor: COLORS.dangerBorder,
   },
   utilityTitle: {
-    color: '#F1F5F9',
-    fontSize: 13,
-    fontWeight: '800',
+    fontFamily: FONT_FAMILY.sans,
+    color: COLORS.textPrimary,
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   utilitySub: {
-    color: '#94A3B8',
-    fontSize: 10,
+    fontFamily: FONT_FAMILY.sans,
+    color: COLORS.textMuted,
+    fontSize: 10.5,
     marginTop: 1,
   },
 });
