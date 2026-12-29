@@ -14,6 +14,10 @@ import type {
   ScanHistoryEntry,
   ScanHistoryFilter,
 } from '../services/ScanHistoryService';
+import { VehicleProfileService } from '../services/VehicleProfileService';
+import type { SavedVehicleUserProfile } from '../services/VehicleProfileService';
+import { getTrimById, matchTrimFromVin } from '../data/vehicleCatalog';
+import type { VehicleTrimSpec } from '../data/vehicleCatalog';
 import { WorkshopReportService } from '../services/WorkshopReportService';
 import type {
   PdfExportResult,
@@ -48,6 +52,7 @@ const bleScanner = new BleDeviceScanner();
 const historyService = new ScanHistoryService();
 const workshopReportService = new WorkshopReportService();
 const cloudSyncService = new CloudSyncService();
+const vehicleProfileService = new VehicleProfileService();
 
 let unsubscribeTransportStatus: (() => void) | null = null;
 let livePollTimer: ReturnType<typeof setInterval> | null = null;
@@ -75,6 +80,11 @@ export interface DiagnosticStoreState {
   unsupportedSensorPids: PidCode[];
   isReadingAllSensors: boolean;
   statsNotice: string | null;
+
+  // Perfil de vehículo activo (Silverado, Captiva, VIN detectado, km, aceite, tanque)
+  vehicleProfiles: Record<string, SavedVehicleUserProfile>;
+  activeVehicleKey: string;
+  vehicleProfilesLoaded: boolean;
 
   // Estado del escáner Bluetooth BLE
   isScanningBle: boolean;
@@ -105,6 +115,16 @@ export interface DiagnosticStoreState {
   resetSensorStats: () => void;
   clearAllStatistics: () => Promise<void>;
   clearStatsNotice: () => void;
+  loadVehicleProfiles: () => Promise<void>;
+  saveVehicleProfile: (
+    patch: Partial<SavedVehicleUserProfile> & { key?: string }
+  ) => Promise<void>;
+  getActiveVehicleSpec: () => {
+    key: string;
+    trim: VehicleTrimSpec;
+    profile: SavedVehicleUserProfile | null;
+    matchedByVin: boolean;
+  };
   disconnect: () => Promise<void>;
 
   // Acciones de Historial, Bitácora y Reporte para Taller
@@ -148,6 +168,10 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
   unsupportedSensorPids: [],
   isReadingAllSensors: false,
   statsNotice: null,
+
+  vehicleProfiles: {},
+  activeVehicleKey: 'default',
+  vehicleProfilesLoaded: false,
 
   isScanningBle: false,
   discoveredBleDevices: [],
@@ -460,6 +484,60 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
   },
 
   clearStatsNotice: () => set({ statsNotice: null }),
+
+  loadVehicleProfiles: async () => {
+    const map = await vehicleProfileService.loadAll();
+    set({
+      vehicleProfiles: map.profiles,
+      activeVehicleKey: map.activeKey,
+      vehicleProfilesLoaded: true,
+    });
+  },
+
+  saveVehicleProfile: async (patch) => {
+    const state = get();
+    const vinKey = state.report?.vin ? state.report.vin.trim().toUpperCase() : null;
+    const key = patch.key ?? vinKey ?? state.activeVehicleKey ?? 'default';
+    const saved = await vehicleProfileService.saveProfile({ ...patch, key });
+    set((prev) => ({
+      activeVehicleKey: key,
+      vehicleProfiles: {
+        ...prev.vehicleProfiles,
+        [key]: saved,
+      },
+      statsNotice: 'Ficha del vehículo guardada.',
+    }));
+  },
+
+  getActiveVehicleSpec: () => {
+    const state = get();
+    const vin = state.report?.vin ? state.report.vin.trim().toUpperCase() : null;
+    const key = vin ?? state.activeVehicleKey ?? 'default';
+    const profile = state.vehicleProfiles[key] ?? state.vehicleProfiles['default'] ?? null;
+    if (profile?.trimId) {
+      return {
+        key,
+        trim: getTrimById(profile.trimId),
+        profile,
+        matchedByVin: false,
+      };
+    }
+    const auto = matchTrimFromVin(vin);
+    if (auto) {
+      return {
+        key,
+        trim: auto,
+        profile,
+        matchedByVin: true,
+      };
+    }
+    return {
+      key,
+      trim: getTrimById(null),
+      profile,
+      matchedByVin: false,
+    };
+  },
 
   disconnect: async () => {
     get().stopLivePolling();

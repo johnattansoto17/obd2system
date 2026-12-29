@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '../components/common/AppIcon';
 import type { AppIconName } from '../components/common/AppIcon';
@@ -9,6 +9,7 @@ import { COLORS, FONT_FAMILY, RADIUS } from '../theme/tokens';
 import { confirmAction } from '../utils/confirmDialog';
 
 interface HomeHubScreenProps {
+  onOpenVehicle: () => void;
   onOpenGauges: () => void;
   onOpenLiveData: () => void;
   onOpenSensors: () => void;
@@ -22,6 +23,7 @@ interface HomeHubScreenProps {
  * Menú principal de estética sobria / instrumento automotriz de precisión.
  */
 export function HomeHubScreen({
+  onOpenVehicle,
   onOpenGauges,
   onOpenLiveData,
   onOpenSensors,
@@ -40,11 +42,26 @@ export function HomeHubScreen({
     scanHistory,
     telemetryHistory,
     statsNotice,
+    vehicleProfilesLoaded,
+    loadVehicleProfiles,
+    getActiveVehicleSpec,
     connectDemo,
     clearAllStatistics,
     clearStatsNotice,
     disconnect,
   } = useDiagnosticStore();
+
+  useEffect(() => {
+    if (!vehicleProfilesLoaded) {
+      void loadVehicleProfiles();
+    }
+  }, [vehicleProfilesLoaded, loadVehicleProfiles]);
+
+  const { trim, profile } = getActiveVehicleSpec();
+  const tankLiters = profile?.customTankLiters ?? trim.fuelTankLiters;
+  const obdFuelPct = sensorReadings['012F']?.value ?? null;
+  const fuelPct = obdFuelPct ?? profile?.manualFuelPct ?? null;
+  const fuelLeftL = fuelPct !== null ? (tankLiters * fuelPct) / 100 : null;
 
   const isConnected = connectionStatus === 'connected';
   const isDemo = isConnected && activeTransportType === 'mock_simulator';
@@ -155,6 +172,29 @@ export function HomeHubScreen({
             <Text style={styles.noticeText}>{statsNotice}</Text>
           </Pressable>
         ) : null}
+
+        {/* Tarjeta del vehículo seleccionado / Ficha técnica */}
+        <Pressable style={styles.vehicleBanner} onPress={onOpenVehicle}>
+          <View style={styles.vehicleIconBox}>
+            <AppIcon name="truck" size={17} color={COLORS.accent} strokeWidth={1.6} />
+          </View>
+          <View style={styles.flexOne}>
+            <Text style={styles.vehicleKicker}>
+              {profile?.nickname ? profile.nickname.toUpperCase() : 'VEHÍCULO ACTIVO'}
+            </Text>
+            <Text style={styles.vehicleName} numberOfLines={1}>
+              {trim.displayName}
+            </Text>
+            <Text style={styles.vehicleMeta}>
+              {trim.cabType} · Tanque {fuelLeftL !== null ? `${fuelLeftL.toFixed(1)}/` : ''}
+              {tankLiters} L · Aceite {trim.oil.capacityLiters} L ({trim.oil.viscosity})
+            </Text>
+          </View>
+          <View style={styles.vehicleCta}>
+            <Text style={styles.vehicleCtaText}>Ficha</Text>
+            <AppIcon name="arrowRight" size={13} color={COLORS.textMuted} />
+          </View>
+        </Pressable>
 
         <Text style={styles.sectionLabel}>INSTRUMENTACIÓN Y DIAGNÓSTICO</Text>
 
@@ -501,6 +541,58 @@ const styles = StyleSheet.create({
     color: '#9BE5CA',
     fontSize: 11.5,
     fontWeight: '500',
+  },
+  vehicleBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  vehicleIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: COLORS.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vehicleKicker: {
+    fontFamily: FONT_FAMILY.mono,
+    fontSize: 8.5,
+    fontWeight: '600',
+    color: COLORS.accent,
+    letterSpacing: 0.9,
+  },
+  vehicleName: {
+    fontFamily: FONT_FAMILY.sans,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginTop: 1,
+  },
+  vehicleMeta: {
+    fontFamily: FONT_FAMILY.mono,
+    fontSize: 9.5,
+    color: COLORS.textMuted,
+    marginTop: 2,
+  },
+  vehicleCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  vehicleCtaText: {
+    fontFamily: FONT_FAMILY.sans,
+    fontSize: 11,
+    fontWeight: '500',
+    color: COLORS.textSecondary,
   },
   sectionLabel: {
     fontFamily: FONT_FAMILY.mono,

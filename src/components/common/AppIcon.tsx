@@ -19,7 +19,12 @@ export type AppIconName =
   | 'arrowRight'
   | 'check'
   | 'share'
-  | 'brand';
+  | 'brand'
+  | 'truck'
+  | 'fuel'
+  | 'droplet'
+  | 'download'
+  | 'copy';
 
 interface AppIconProps {
   name: AppIconName;
@@ -178,6 +183,43 @@ export function AppIcon({
           <Line x1="12" y1="14" x2="16.2" y2="9.4" {...strokeProps} />
           <Circle cx="12" cy="14" r="1.4" fill={color} stroke="none" />
           <Line x1="6.5" y1="18.5" x2="17.5" y2="18.5" {...strokeProps} />
+        </>
+      )}
+
+      {name === 'truck' && (
+        <>
+          <Path d="M3 16V8.5a1.5 1.5 0 0 1 1.5-1.5H14v9H3z" {...strokeProps} />
+          <Path d="M14 10h4l3 3.5V16h-7v-6z" {...strokeProps} />
+          <Circle cx="7.2" cy="17.2" r="2" {...strokeProps} />
+          <Circle cx="17.2" cy="17.2" r="2" {...strokeProps} />
+        </>
+      )}
+
+      {name === 'fuel' && (
+        <>
+          <Path d="M5 20V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 5v15" {...strokeProps} />
+          <Line x1="3.5" y1="20" x2="15.5" y2="20" {...strokeProps} />
+          <Line x1="7.5" y1="8.5" x2="11.5" y2="8.5" {...strokeProps} />
+          <Path d="M14 8.5h2a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 0 3 0V9.5l-2.5-3" {...strokeProps} />
+        </>
+      )}
+
+      {name === 'droplet' && (
+        <Path d="M12 3.5S6 10 6 14.2a6 6 0 0 0 12 0C18 10 12 3.5 12 3.5z" {...strokeProps} />
+      )}
+
+      {name === 'download' && (
+        <>
+          <Path d="M4 15.5v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" {...strokeProps} />
+          <Line x1="12" y1="3.5" x2="12" y2="14.5" {...strokeProps} />
+          <Path d="M7.5 10.5L12 15l4.5-4.5" {...strokeProps} />
+        </>
+      )}
+
+      {name === 'copy' && (
+        <>
+          <Rect x="8.5" y="8.5" width="11" height="11" rx="2" {...strokeProps} />
+          <Path d="M5.5 15.5H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v.5" {...strokeProps} />
         </>
       )}
     </Svg>

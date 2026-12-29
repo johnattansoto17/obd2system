@@ -13,10 +13,12 @@ import { HistoryScreen } from './src/screens/HistoryScreen';
 import { HomeHubScreen } from './src/screens/HomeHubScreen';
 import { LiveDataScreen } from './src/screens/LiveDataScreen';
 import { SensorsScreen } from './src/screens/SensorsScreen';
+import { VehicleSheetScreen } from './src/screens/VehicleSheetScreen';
 import { useDiagnosticStore } from './src/store/useDiagnosticStore';
 
 type ActiveView =
   | 'hub'
+  | 'vehicle'
   | 'gauges'
   | 'live'
   | 'sensors'
@@ -73,6 +75,12 @@ export default function App() {
         <StatusBar style="light" />
         {activeView === 'history' ? (
           <HistoryScreen onBack={closeHistory} initialEntryId={historyEntryId} />
+        ) : activeView === 'vehicle' ? (
+          <VehicleSheetScreen
+            onBack={() => setActiveView('hub')}
+            onOpenSensors={() => requireConnectionOrOpen('sensors')}
+            onOpenFaults={() => requireConnectionOrOpen('faults')}
+          />
         ) : activeView === 'connection' ? (
           <ConnectionScreen
             onOpenHistory={() => openHistory(null)}
@@ -115,6 +123,7 @@ export default function App() {
           />
         ) : (
           <HomeHubScreen
+            onOpenVehicle={() => setActiveView('vehicle')}
             onOpenGauges={() => requireConnectionOrOpen('gauges')}
             onOpenLiveData={() => requireConnectionOrOpen('live')}
             onOpenSensors={() => requireConnectionOrOpen('sensors')}
