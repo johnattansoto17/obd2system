@@ -17,9 +17,10 @@ type ConnectionTab = 'demo' | 'bluetooth' | 'wifi';
 
 interface ConnectionScreenProps {
   onOpenHistory?: () => void;
+  onBack?: () => void;
 }
 
-export function ConnectionScreen({ onOpenHistory }: ConnectionScreenProps = {}) {
+export function ConnectionScreen({ onOpenHistory, onBack }: ConnectionScreenProps = {}) {
   const {
     connectionStatus,
     simulatorScenario,
@@ -56,6 +57,22 @@ export function ConnectionScreen({ onOpenHistory }: ConnectionScreenProps = {}) 
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      {onBack && (
+        <Pressable
+          onPress={onBack}
+          style={{
+            alignSelf: 'flex-start',
+            backgroundColor: '#111827',
+            borderWidth: 1,
+            borderColor: '#1E293B',
+            borderRadius: 10,
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+          }}
+        >
+          <Text style={{ color: '#E2E8F0', fontSize: 12, fontWeight: '700' }}>← Menú</Text>
+        </Pressable>
+      )}
       <Text style={styles.title}>OBDSystem • Diagnóstico Inteligente</Text>
       <Text style={styles.subtitle}>
         Conecta tu escáner ELM327 por Bluetooth BLE, WiFi TCP o prueba la correlación de fallas en Modo Demo.

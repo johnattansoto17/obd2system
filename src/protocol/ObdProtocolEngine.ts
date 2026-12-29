@@ -7,6 +7,7 @@ import type {
   PidCode,
   ReadinessMonitor,
   ReadinessReport,
+  SensorCategory,
 } from '../types/obd';
 import type { ObdTransport } from '../transport/ObdTransport';
 
@@ -48,6 +49,10 @@ export interface PidDefinition {
   pid: PidCode;
   label: string;
   unit: string;
+  category: SensorCategory;
+  normalHint?: string;
+  expectedMin?: number;
+  expectedMax?: number;
   expectedDataBytes: number;
   decode: (bytes: readonly number[]) => number;
 }
@@ -60,6 +65,10 @@ export const STANDARD_PID_REGISTRY: Record<PidCode, PidDefinition> = {
     pid: '010C',
     label: 'RPM del motor',
     unit: 'rpm',
+    category: 'motor',
+    normalHint: 'Ralentí: 600–950 rpm',
+    expectedMin: 550,
+    expectedMax: 5500,
     expectedDataBytes: 2,
     decode: (b) => roundTo(((b[0]! * 256) + b[1]!) / 4, 1),
   },
@@ -67,6 +76,10 @@ export const STANDARD_PID_REGISTRY: Record<PidCode, PidDefinition> = {
     pid: '0105',
     label: 'Temperatura de refrigerante',
     unit: '°C',
+    category: 'temperatura',
+    normalHint: 'Óptimo: 85–102 °C',
+    expectedMin: 70,
+    expectedMax: 105,
     expectedDataBytes: 1,
     decode: (b) => b[0]! - 40,
   },
@@ -74,6 +87,10 @@ export const STANDARD_PID_REGISTRY: Record<PidCode, PidDefinition> = {
     pid: '010D',
     label: 'Velocidad del vehículo',
     unit: 'km/h',
+    category: 'motor',
+    normalHint: 'Sensor VSS',
+    expectedMin: 0,
+    expectedMax: 180,
     expectedDataBytes: 1,
     decode: (b) => b[0]!,
   },
@@ -81,6 +98,10 @@ export const STANDARD_PID_REGISTRY: Record<PidCode, PidDefinition> = {
     pid: '0106',
     label: 'Ajuste combustible corto plazo (STFT B1)',
     unit: '%',
+    category: 'combustible',
+    normalHint: 'Normal: -10% a +10%',
+    expectedMin: -10,
+    expectedMax: 10,
     expectedDataBytes: 1,
     decode: (b) => roundTo(((b[0]! - 128) * 100) / 128, 2),
   },
@@ -88,13 +109,65 @@ export const STANDARD_PID_REGISTRY: Record<PidCode, PidDefinition> = {
     pid: '0107',
     label: 'Ajuste combustible largo plazo (LTFT B1)',
     unit: '%',
+    category: 'combustible',
+    normalHint: 'Normal: -10% a +10%',
+    expectedMin: -10,
+    expectedMax: 10,
     expectedDataBytes: 1,
     decode: (b) => roundTo(((b[0]! - 128) * 100) / 128, 2),
+  },
+  '0108': {
+    pid: '0108',
+    label: 'Ajuste combustible corto plazo (STFT B2)',
+    unit: '%',
+    category: 'combustible',
+    normalHint: 'Motores V6/V8: -10% a +10%',
+    expectedMin: -10,
+    expectedMax: 10,
+    expectedDataBytes: 1,
+    decode: (b) => roundTo(((b[0]! - 128) * 100) / 128, 2),
+  },
+  '0109': {
+    pid: '0109',
+    label: 'Ajuste combustible largo plazo (LTFT B2)',
+    unit: '%',
+    category: 'combustible',
+    normalHint: 'Motores V6/V8: -10% a +10%',
+    expectedMin: -10,
+    expectedMax: 10,
+    expectedDataBytes: 1,
+    decode: (b) => roundTo(((b[0]! - 128) * 100) / 128, 2),
+  },
+  '010B': {
+    pid: '010B',
+    label: 'Presión múltiple de admisión (MAP)',
+    unit: 'kPa',
+    category: 'aire',
+    normalHint: 'Ralentí: 25–45 kPa',
+    expectedMin: 20,
+    expectedMax: 105,
+    expectedDataBytes: 1,
+    decode: (b) => b[0]!,
+  },
+  '010E': {
+    pid: '010E',
+    label: 'Avance de encendido',
+    unit: '°',
+    category: 'motor',
+    normalHint: 'Ralentí típico: 5° a 20°',
+    expectedMin: -10,
+    expectedMax: 45,
+    expectedDataBytes: 1,
+    decode: (b) => roundTo(b[0]! / 2 - 64, 1),
   },
   '0110': {
     pid: '0110',
     label: 'Flujo de aire masivo (MAF)',
     unit: 'g/s',
+    category: 'aire',
+    normalHint: 'Ralentí típico: 2.2–4.5 g/s',
+    expectedMin: 1.8,
+    expectedMax: 120,
     expectedDataBytes: 2,
     decode: (b) => roundTo(((b[0]! * 256) + b[1]!) / 100, 2),
   },
@@ -102,6 +175,10 @@ export const STANDARD_PID_REGISTRY: Record<PidCode, PidDefinition> = {
     pid: '0142',
     label: 'Voltaje del módulo de control',
     unit: 'V',
+    category: 'electrico',
+    normalHint: 'Encendido: 13.5–14.6 V',
+    expectedMin: 12.2,
+    expectedMax: 15.0,
     expectedDataBytes: 2,
     decode: (b) => roundTo(((b[0]! * 256) + b[1]!) / 1000, 2),
   },
@@ -109,13 +186,21 @@ export const STANDARD_PID_REGISTRY: Record<PidCode, PidDefinition> = {
     pid: '0104',
     label: 'Carga calculada del motor',
     unit: '%',
+    category: 'motor',
+    normalHint: 'Ralentí: 15–35%',
+    expectedMin: 10,
+    expectedMax: 95,
     expectedDataBytes: 1,
     decode: (b) => roundTo((b[0]! * 100) / 255, 1),
   },
   '010F': {
     pid: '010F',
-    label: 'Temperatura de aire de admisión (IAT)',
+    label: 'Temperatura aire admisión (IAT)',
     unit: '°C',
+    category: 'temperatura',
+    normalHint: 'Cerca de temp. ambiente',
+    expectedMin: -10,
+    expectedMax: 70,
     expectedDataBytes: 1,
     decode: (b) => b[0]! - 40,
   },
@@ -123,10 +208,79 @@ export const STANDARD_PID_REGISTRY: Record<PidCode, PidDefinition> = {
     pid: '0111',
     label: 'Posición de mariposa (TPS)',
     unit: '%',
+    category: 'aire',
+    normalHint: 'Ralentí: 10–20%',
+    expectedMin: 0,
+    expectedMax: 100,
     expectedDataBytes: 1,
     decode: (b) => roundTo((b[0]! * 100) / 255, 1),
   },
+  '011F': {
+    pid: '011F',
+    label: 'Tiempo encendido del motor',
+    unit: 's',
+    category: 'diagnostico',
+    normalHint: 'Desde el último arranque',
+    expectedDataBytes: 2,
+    decode: (b) => (b[0]! * 256) + b[1]!,
+  },
+  '0121': {
+    pid: '0121',
+    label: 'Distancia con Check Engine activo',
+    unit: 'km',
+    category: 'diagnostico',
+    normalHint: '0 km cuando MIL está apagado',
+    expectedMax: 0,
+    expectedDataBytes: 2,
+    decode: (b) => (b[0]! * 256) + b[1]!,
+  },
+  '012F': {
+    pid: '012F',
+    label: 'Nivel de tanque de combustible',
+    unit: '%',
+    category: 'combustible',
+    normalHint: 'Porcentaje reportado por flotador',
+    expectedMin: 10,
+    expectedMax: 100,
+    expectedDataBytes: 1,
+    decode: (b) => roundTo((b[0]! * 100) / 255, 1),
+  },
+  '0131': {
+    pid: '0131',
+    label: 'Distancia desde último borrado',
+    unit: 'km',
+    category: 'diagnostico',
+    normalHint: 'Aumenta tras reiniciar códigos (04)',
+    expectedDataBytes: 2,
+    decode: (b) => (b[0]! * 256) + b[1]!,
+  },
+  '0133': {
+    pid: '0133',
+    label: 'Presión barométrica',
+    unit: 'kPa',
+    category: 'aire',
+    normalHint: 'Nivel del mar: ~101 kPa',
+    expectedMin: 65,
+    expectedMax: 106,
+    expectedDataBytes: 1,
+    decode: (b) => b[0]!,
+  },
+  '0146': {
+    pid: '0146',
+    label: 'Temperatura ambiente exterior',
+    unit: '°C',
+    category: 'temperatura',
+    normalHint: 'Sensor exterior del vehículo',
+    expectedMin: -20,
+    expectedMax: 55,
+    expectedDataBytes: 1,
+    decode: (b) => b[0]! - 40,
+  },
 };
+
+export const ALL_STANDARD_PIDS: readonly PidCode[] = Object.keys(
+  STANDARD_PID_REGISTRY
+) as PidCode[];
 
 const ELM_INIT_SEQUENCE = ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATSP0'] as const;
 
@@ -462,6 +616,9 @@ export class ObdProtocolEngine {
     const longTermFuelTrimPct = await safeRead('0107');
     const mafGramsPerSec = await safeRead('0110');
     let controlModuleVoltageV = await safeRead('0142');
+    const engineLoadPct = await safeRead('0104');
+    const intakeAirTempC = await safeRead('010F');
+    const throttlePositionPct = await safeRead('0111');
 
     // Fallback inteligente a comando AT `ATRV` si la ECU no implementa el PID 0142
     if (controlModuleVoltageV === null) {
@@ -488,9 +645,58 @@ export class ObdProtocolEngine {
       longTermFuelTrimPct,
       mafGramsPerSec,
       controlModuleVoltageV,
+      engineLoadPct,
+      intakeAirTempC,
+      throttlePositionPct,
       rpmInstability,
       capturedAt: Date.now(),
     };
+  }
+
+  /**
+   * Lee TODOS los sensores estándar registrados (`STANDARD_PID_REGISTRY`),
+   * omitiendo con seguridad aquellos no soportados por la ECU del vehículo.
+   */
+  public async readAllSensors(): Promise<{
+    readings: DecodedPidReading[];
+    unsupportedPids: PidCode[];
+  }> {
+    const readings: DecodedPidReading[] = [];
+    const unsupportedPids: PidCode[] = [];
+
+    for (const pid of ALL_STANDARD_PIDS) {
+      try {
+        const reading = await this.readPid(pid);
+        readings.push(reading);
+      } catch (err) {
+        if (
+          err instanceof ObdProtocolError &&
+          (err.code === 'NO_DATA' ||
+            err.code === 'PARSE_ERROR' ||
+            err.code === 'UNSUPPORTED_PID')
+        ) {
+          if (pid === '0142') {
+            const fallbackV = await this.readAdapterBatteryVoltage();
+            if (fallbackV !== null) {
+              readings.push({
+                pid: '0142',
+                label: STANDARD_PID_REGISTRY['0142'].label,
+                value: fallbackV,
+                unit: 'V',
+                rawHex: 'ATRV',
+                timestamp: Date.now(),
+              });
+              continue;
+            }
+          }
+          unsupportedPids.push(pid);
+          continue;
+        }
+        unsupportedPids.push(pid);
+      }
+    }
+
+    return { readings, unsupportedPids };
   }
 
   /**
@@ -523,12 +729,29 @@ export class ObdProtocolEngine {
   }
 
   /**
-   * Lee tanto códigos activos (`03`) como pendientes (`07`) en una sola llamada.
+   * Lee códigos de falla permanentes (Modo `0A`, vehículos OBD-II 2010+).
+   * Si la ECU no soporta Modo 0A devuelve `[]` sin interrumpir el escaneo.
    */
-  public async readAllDtcs(): Promise<{ active: DtcRecord[]; pending: DtcRecord[] }> {
+  public async readPermanentDtcs(): Promise<DtcRecord[]> {
+    try {
+      return await this.readDtcsByMode('0A', 0x4a, 'permanent');
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Lee códigos activos (`03`), pendientes (`07`) y permanentes (`0A`) en una sola llamada.
+   */
+  public async readAllDtcs(): Promise<{
+    active: DtcRecord[];
+    pending: DtcRecord[];
+    permanent: DtcRecord[];
+  }> {
     const active = await this.readActiveDtcs();
     const pending = await this.readPendingDtcs();
-    return { active, pending };
+    const permanent = await this.readPermanentDtcs();
+    return { active, pending, permanent };
   }
 
   /**
@@ -571,8 +794,8 @@ export class ObdProtocolEngine {
   }
 
   private async readDtcsByMode(
-    command: '03' | '07',
-    expectedHeaderByte: 0x43 | 0x47,
+    command: '03' | '07' | '0A',
+    expectedHeaderByte: 0x43 | 0x47 | 0x4a,
     status: DtcStatus
   ): Promise<DtcRecord[]> {
     try {
@@ -645,10 +868,10 @@ export class ObdProtocolEngine {
    */
   public static parseDtcResponse(
     rawResponse: string,
-    expectedHeaderByte: 0x43 | 0x47,
+    expectedHeaderByte: 0x43 | 0x47 | 0x4a,
     status: DtcStatus
   ): DtcRecord[] {
-    const cmd = expectedHeaderByte === 0x43 ? '03' : '07';
+    const cmd = expectedHeaderByte === 0x43 ? '03' : expectedHeaderByte === 0x47 ? '07' : '0A';
     ObdProtocolEngine.assertNoElmError(rawResponse, cmd);
 
     const parsed = ObdProtocolEngine.extractHexBytes(rawResponse, cmd);
@@ -823,7 +1046,7 @@ export class ObdProtocolEngine {
       // recorta el ID de 3 nibbles (7E8..7EF) y el byte PCI opcional si precede a la respuesta OBD
       if (compact.length % 2 === 1 && /^7E[8-9A-F]/.test(compact)) {
         const afterCanId = compact.slice(3);
-        compact = /^(41|43|44|47|49|7F)/.test(afterCanId) ? afterCanId : compact.slice(5);
+        compact = /^(41|43|44|47|49|4A|7F)/.test(afterCanId) ? afterCanId : compact.slice(5);
       }
       hexAccumulator.push(...hexStringToBytes(compact));
     }

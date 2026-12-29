@@ -8,8 +8,11 @@ import type {
 } from '../transport/ObdTransport';
 import { MockSimulatorTransport } from '../transport/MockSimulatorTransport';
 import type {
+  DecodedPidReading,
+  DtcRecord,
   FreezeFrameSnapshot,
   LiveTelemetrySnapshot,
+  PidCode,
   ReadinessReport,
   SimulatorScenarioId,
 } from '../types/obd';
@@ -17,6 +20,7 @@ import type {
 export interface FullScanOutput {
   initInfo: ObdInitResult;
   report: DiagnosticReport;
+  permanentDtcs: DtcRecord[];
 }
 
 /**
@@ -100,6 +104,21 @@ export class DiagnosticSessionService {
   public async readFreezeFrame(): Promise<FreezeFrameSnapshot | null> {
     if (!this.protocol) return null;
     return this.protocol.readFreezeFrame();
+  }
+
+  public async readAllSensors(): Promise<{
+    readings: DecodedPidReading[];
+    unsupportedPids: PidCode[];
+  }> {
+    if (!this.protocol) {
+      throw new Error('No existe una sesión OBD-II inicializada.');
+    }
+    return this.protocol.readAllSensors();
+  }
+
+  public async readPermanentDtcs(): Promise<DtcRecord[]> {
+    if (!this.protocol) return [];
+    return this.protocol.readPermanentDtcs();
   }
 
   public async clearFaultCodes(): Promise<boolean> {

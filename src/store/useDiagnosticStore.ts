@@ -32,11 +32,16 @@ import type {
   TransportType,
 } from '../transport';
 import type {
+  DecodedPidReading,
+  DtcRecord,
   FreezeFrameSnapshot,
   LiveTelemetrySnapshot,
+  PidCode,
   ReadinessReport,
+  SensorStat,
   SimulatorScenarioId,
 } from '../types/obd';
+import { STANDARD_PID_REGISTRY } from '../protocol/ObdProtocolEngine';
 
 const sessionService = new DiagnosticSessionService();
 const bleScanner = new BleDeviceScanner();
@@ -59,8 +64,17 @@ export interface DiagnosticStoreState {
   telemetryHistory: TelemetryChartPoint[];
   isLivePolling: boolean;
   report: DiagnosticReport | null;
+  permanentDtcs: DtcRecord[];
+  lastDtcReadAt: number | null;
   readiness: ReadinessReport | null;
   freezeFrame: FreezeFrameSnapshot | null;
+
+  // Estado de Todos los sensores y estadísticas Mín / Prom / Máx
+  sensorReadings: Partial<Record<PidCode, DecodedPidReading>>;
+  sensorStats: Partial<Record<PidCode, SensorStat>>;
+  unsupportedSensorPids: PidCode[];
+  isReadingAllSensors: boolean;
+  statsNotice: string | null;
 
   // Estado del escáner Bluetooth BLE
   isScanningBle: boolean;
@@ -87,6 +101,10 @@ export interface DiagnosticStoreState {
   startLivePolling: (intervalMs?: number) => void;
   stopLivePolling: () => void;
   clearDtcsAndRescan: () => Promise<void>;
+  readAllSensorsOnce: () => Promise<void>;
+  resetSensorStats: () => void;
+  clearAllStatistics: () => Promise<void>;
+  clearStatsNotice: () => void;
   disconnect: () => Promise<void>;
 
   // Acciones de Historial, Bitácora y Reporte para Taller
@@ -120,8 +138,16 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
   telemetryHistory: [],
   isLivePolling: false,
   report: null,
+  permanentDtcs: [],
+  lastDtcReadAt: null,
   readiness: null,
   freezeFrame: null,
+
+  sensorReadings: {},
+  sensorStats: {},
+  unsupportedSensorPids: [],
+  isReadingAllSensors: false,
+  statsNotice: null,
 
   isScanningBle: false,
   discoveredBleDevices: [],
@@ -266,20 +292,32 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
     set({ isScanning: true, errorMessage: null, lastSavedEntryId: null });
     try {
       const report = await sessionService.runFullDiagnosticScan();
+      const permanentDtcs = await sessionService.readPermanentDtcs();
       const readiness = await sessionService.readReadiness();
       const freezeFrame = await sessionService.readFreezeFrame();
-      set((state) => ({
-        report,
-        readiness,
-        freezeFrame,
-        telemetry: report.telemetrySnapshot,
-        telemetryHistory: appendTelemetryHistory(
-          state.telemetryHistory,
-          report.telemetrySnapshot,
-          DEFAULT_HISTORY_LIMIT
-        ),
-        isScanning: false,
-      }));
+      set((state) => {
+        const merged = mergeSnapshotIntoSensors(
+          state.sensorReadings,
+          state.sensorStats,
+          report.telemetrySnapshot
+        );
+        return {
+          report,
+          permanentDtcs,
+          lastDtcReadAt: Date.now(),
+          readiness,
+          freezeFrame,
+          telemetry: report.telemetrySnapshot,
+          sensorReadings: merged.readings,
+          sensorStats: merged.stats,
+          telemetryHistory: appendTelemetryHistory(
+            state.telemetryHistory,
+            report.telemetrySnapshot,
+            DEFAULT_HISTORY_LIMIT
+          ),
+          isScanning: false,
+        };
+      });
     } catch (err) {
       set({
         isScanning: false,
@@ -295,14 +333,23 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
     pollInFlight = true;
     try {
       const telemetry = await sessionService.pollLiveTelemetry();
-      set((state) => ({
-        telemetry,
-        telemetryHistory: appendTelemetryHistory(
-          state.telemetryHistory,
+      set((state) => {
+        const merged = mergeSnapshotIntoSensors(
+          state.sensorReadings,
+          state.sensorStats,
+          telemetry
+        );
+        return {
           telemetry,
-          DEFAULT_HISTORY_LIMIT
-        ),
-      }));
+          sensorReadings: merged.readings,
+          sensorStats: merged.stats,
+          telemetryHistory: appendTelemetryHistory(
+            state.telemetryHistory,
+            telemetry,
+            DEFAULT_HISTORY_LIMIT
+          ),
+        };
+      });
     } catch (err) {
       set({ errorMessage: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -337,6 +384,13 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
     try {
       await sessionService.clearFaultCodes();
       await get().runScan();
+      const remainingPerm = get().permanentDtcs.length;
+      set({
+        statsNotice:
+          remainingPerm > 0
+            ? `Códigos activos y pendientes borrados. Quedan ${remainingPerm} permanente(s) (Modo 0A): se quitan solos tras completar ciclos de manejo después de reparar.`
+            : 'Códigos de falla borrados correctamente (Modo 04). Monitores reiniciados.',
+      });
     } catch (err) {
       set({
         isScanning: false,
@@ -344,6 +398,68 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
       });
     }
   },
+
+  readAllSensorsOnce: async () => {
+    if (get().connectionStatus !== 'connected' || get().isReadingAllSensors) {
+      return;
+    }
+    set({ isReadingAllSensors: true, errorMessage: null });
+    try {
+      const { readings, unsupportedPids } = await sessionService.readAllSensors();
+      set((state) => {
+        const nextReadings: Partial<Record<PidCode, DecodedPidReading>> = {
+          ...state.sensorReadings,
+        };
+        const nextStats: Partial<Record<PidCode, SensorStat>> = { ...state.sensorStats };
+        for (const r of readings) {
+          nextReadings[r.pid] = r;
+          nextStats[r.pid] = updateSensorStat(nextStats[r.pid], r.value);
+        }
+        return {
+          sensorReadings: nextReadings,
+          sensorStats: nextStats,
+          unsupportedSensorPids: unsupportedPids,
+          isReadingAllSensors: false,
+        };
+      });
+    } catch (err) {
+      set({
+        isReadingAllSensors: false,
+        errorMessage: err instanceof Error ? err.message : String(err),
+      });
+    }
+  },
+
+  resetSensorStats: () => {
+    set({
+      sensorStats: {},
+      telemetryHistory: [],
+      statsNotice: 'Estadísticas Mín / Prom / Máx y gráficas reiniciadas.',
+    });
+  },
+
+  clearAllStatistics: async () => {
+    try {
+      await historyService.clearHistory();
+      set({
+        sensorReadings: {},
+        sensorStats: {},
+        unsupportedSensorPids: [],
+        telemetryHistory: [],
+        scanHistory: [],
+        historyLoaded: true,
+        lastSavedEntryId: null,
+        lastPublicReportUrl: null,
+        statsNotice: 'Se borró toda la estadística local: sensores Mín/Máx, gráficas e historial de escaneos.',
+      });
+    } catch (err) {
+      set({
+        errorMessage: err instanceof Error ? err.message : String(err),
+      });
+    }
+  },
+
+  clearStatsNotice: () => set({ statsNotice: null }),
 
   disconnect: async () => {
     get().stopLivePolling();
@@ -358,6 +474,12 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
       telemetry: null,
       telemetryHistory: [],
       report: null,
+      permanentDtcs: [],
+      lastDtcReadAt: null,
+      sensorReadings: {},
+      sensorStats: {},
+      unsupportedSensorPids: [],
+      isReadingAllSensors: false,
       readiness: null,
       freezeFrame: null,
       lastSavedEntryId: null,
@@ -561,3 +683,60 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
 
   clearReportNotice: () => set({ reportNotice: null }),
 }));
+
+function updateSensorStat(prev: SensorStat | undefined, value: number): SensorStat {
+  if (!prev) {
+    return { min: value, max: value, sum: value, avg: value, count: 1, last: value };
+  }
+  const count = prev.count + 1;
+  const sum = prev.sum + value;
+  return {
+    min: Math.min(prev.min, value),
+    max: Math.max(prev.max, value),
+    sum,
+    avg: Math.round((sum / count) * 100) / 100,
+    count,
+    last: value,
+  };
+}
+
+function mergeSnapshotIntoSensors(
+  prevReadings: Partial<Record<PidCode, DecodedPidReading>>,
+  prevStats: Partial<Record<PidCode, SensorStat>>,
+  snapshot: LiveTelemetrySnapshot
+): {
+  readings: Partial<Record<PidCode, DecodedPidReading>>;
+  stats: Partial<Record<PidCode, SensorStat>>;
+} {
+  const mappings: Array<[PidCode, number | null | undefined]> = [
+    ['010C', snapshot.rpm],
+    ['0105', snapshot.coolantTempC],
+    ['010D', snapshot.speedKmh],
+    ['0106', snapshot.shortTermFuelTrimPct],
+    ['0107', snapshot.longTermFuelTrimPct],
+    ['0110', snapshot.mafGramsPerSec],
+    ['0142', snapshot.controlModuleVoltageV],
+    ['0104', snapshot.engineLoadPct],
+    ['010F', snapshot.intakeAirTempC],
+    ['0111', snapshot.throttlePositionPct],
+  ];
+
+  const readings: Partial<Record<PidCode, DecodedPidReading>> = { ...prevReadings };
+  const stats: Partial<Record<PidCode, SensorStat>> = { ...prevStats };
+
+  for (const [pid, value] of mappings) {
+    if (value === null || value === undefined || !Number.isFinite(value)) continue;
+    const def = STANDARD_PID_REGISTRY[pid];
+    readings[pid] = {
+      pid,
+      label: def.label,
+      value,
+      unit: def.unit,
+      rawHex: 'LIVE',
+      timestamp: snapshot.capturedAt,
+    };
+    stats[pid] = updateSensorStat(stats[pid], value);
+  }
+
+  return { readings, stats };
+}

@@ -406,6 +406,49 @@ export class MockSimulatorTransport extends BaseObdTransport {
       const tpsByte = clampByte(Math.round((profile.throttlePositionPct * 255) / 100));
       return this.formatHexBytes([0x41, 0x11, tpsByte]);
     }
+    if (compactCmd === '0108') {
+      return this.formatHexBytes([0x41, 0x08, encodeFuelTrimByte(profile.stftBasePct * 0.92)]);
+    }
+    if (compactCmd === '0109') {
+      return this.formatHexBytes([0x41, 0x09, encodeFuelTrimByte(profile.ltftBasePct * 0.95)]);
+    }
+    if (compactCmd === '010B') {
+      const mapKpa =
+        this.scenarioId === 'lean_maf_dirty'
+          ? 41
+          : this.scenarioId === 'misfire_vvt_sync'
+            ? 46
+            : 33;
+      return this.formatHexBytes([0x41, 0x0b, clampByte(Math.round(this.sampleValue(mapKpa, 1.5)))]);
+    }
+    if (compactCmd === '010E') {
+      const timing =
+        this.scenarioId === 'misfire_vvt_sync' ? 9 : this.scenarioId === 'lean_maf_dirty' ? 14 : 12;
+      const raw = clampByte(Math.round((this.sampleValue(timing, 1.0) + 64) * 2));
+      return this.formatHexBytes([0x41, 0x0e, raw]);
+    }
+    if (compactCmd === '011F') {
+      const runtimeSec = Math.min(65535, 240 + this.sampleStep * 2);
+      return this.formatHexBytes([0x41, 0x1f, (runtimeSec >> 8) & 0xff, runtimeSec & 0xff]);
+    }
+    if (compactCmd === '0121') {
+      const distMil = this.activeDtcs.length > 0 ? (this.scenarioId === 'misfire_vvt_sync' ? 42 : 128) : 0;
+      return this.formatHexBytes([0x41, 0x21, (distMil >> 8) & 0xff, distMil & 0xff]);
+    }
+    if (compactCmd === '012F') {
+      const fuelByte = clampByte(Math.round((64 * 255) / 100));
+      return this.formatHexBytes([0x41, 0x2f, fuelByte]);
+    }
+    if (compactCmd === '0131') {
+      const distClr = this.activeDtcs.length === 0 ? 12 : 1420;
+      return this.formatHexBytes([0x41, 0x31, (distClr >> 8) & 0xff, distClr & 0xff]);
+    }
+    if (compactCmd === '0133') {
+      return this.formatHexBytes([0x41, 0x33, 99]);
+    }
+    if (compactCmd === '0146') {
+      return this.formatHexBytes([0x41, 0x46, 26 + 40]);
+    }
 
     // Modo 03 - DTCs activos confirmados (formato ISO 15765-4 CAN)
     if (compactCmd === '03') {
@@ -415,6 +458,17 @@ export class MockSimulatorTransport extends BaseObdTransport {
     // Modo 07 - DTCs pendientes
     if (compactCmd === '07') {
       return this.formatDtcResponse(0x47, this.pendingDtcs);
+    }
+
+    // Modo 0A - DTCs permanentes (solo se borran tras ciclos de manejo válidos)
+    if (compactCmd === '0A') {
+      const permanentCodes =
+        this.scenarioId === 'healthy_idle'
+          ? []
+          : this.scenarioId === 'lean_maf_dirty'
+            ? ['P0171']
+            : ['P0301'];
+      return this.formatDtcResponse(0x4a, permanentCodes);
     }
 
     // Modo 04 - Borrar DTCs y reiniciar MIL

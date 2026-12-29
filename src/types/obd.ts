@@ -8,11 +8,38 @@ export type PidCode =
   | '010D' // Vehicle Speed
   | '0106' // Short Term Fuel Trim - Bank 1
   | '0107' // Long Term Fuel Trim - Bank 1
+  | '0108' // Short Term Fuel Trim - Bank 2
+  | '0109' // Long Term Fuel Trim - Bank 2
+  | '010B' // Intake Manifold Absolute Pressure (MAP)
+  | '010E' // Timing Advance
   | '0110' // MAF Air Flow Rate
   | '0142' // Control Module Voltage
   | '0104' // Calculated Engine Load
   | '010F' // Intake Air Temperature
-  | '0111'; // Throttle Position
+  | '0111' // Throttle Position
+  | '011F' // Run Time Since Engine Start
+  | '0121' // Distance Traveled with MIL On
+  | '012F' // Fuel Tank Level Input
+  | '0131' // Distance Traveled Since Codes Cleared
+  | '0133' // Barometric Pressure
+  | '0146'; // Ambient Air Temperature
+
+export type SensorCategory =
+  | 'motor'
+  | 'combustible'
+  | 'aire'
+  | 'temperatura'
+  | 'electrico'
+  | 'diagnostico';
+
+export interface SensorStat {
+  min: number;
+  max: number;
+  sum: number;
+  avg: number;
+  count: number;
+  last: number;
+}
 
 export interface DecodedPidReading {
   pid: PidCode;
@@ -39,7 +66,7 @@ export interface LiveTelemetrySnapshot {
   capturedAt: number;
 }
 
-export type DtcStatus = 'active' | 'pending';
+export type DtcStatus = 'active' | 'pending' | 'permanent';
 
 export interface DtcRecord {
   code: string;

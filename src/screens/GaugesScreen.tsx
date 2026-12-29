@@ -6,9 +6,11 @@ import { useDiagnosticStore } from '../store/useDiagnosticStore';
 
 interface GaugesScreenProps {
   onBack: () => void;
+  onOpenLiveData?: () => void;
+  onOpenSensors?: () => void;
 }
 
-export function GaugesScreen({ onBack }: GaugesScreenProps) {
+export function GaugesScreen({ onBack, onOpenLiveData, onOpenSensors }: GaugesScreenProps) {
   const {
     telemetry,
     telemetryHistory,
@@ -33,6 +35,8 @@ export function GaugesScreen({ onBack }: GaugesScreenProps) {
   const coolant = telemetry?.coolantTempC ?? null;
   const voltage = telemetry?.controlModuleVoltageV ?? null;
   const maf = telemetry?.mafGramsPerSec ?? null;
+  const load = telemetry?.engineLoadPct ?? null;
+  const tps = telemetry?.throttlePositionPct ?? null;
   const stft = telemetry?.shortTermFuelTrimPct ?? null;
   const ltft = telemetry?.longTermFuelTrimPct ?? null;
   const totalFt =
@@ -42,21 +46,34 @@ export function GaugesScreen({ onBack }: GaugesScreenProps) {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      <View style={styles.inner}>
       <View style={styles.topRow}>
         <Pressable style={styles.backBtn} onPress={onBack}>
           <Text style={styles.backText}>← Menú</Text>
         </Pressable>
-        <View style={styles.statusPill}>
-          <View style={[styles.dot, isLivePolling ? styles.dotLive : styles.dotIdle]} />
-          <Text style={styles.statusText}>
-            {isDemo ? 'SIMULADOR' : 'EN VIVO'} · {isLivePolling ? '1s' : 'Pausa'}
-          </Text>
+        <View style={styles.navRight}>
+          {onOpenLiveData ? (
+            <Pressable style={styles.navPill} onPress={onOpenLiveData}>
+              <Text style={styles.navPillText}>Tiempo real</Text>
+            </Pressable>
+          ) : null}
+          {onOpenSensors ? (
+            <Pressable style={styles.navPill} onPress={onOpenSensors}>
+              <Text style={styles.navPillText}>Sensores</Text>
+            </Pressable>
+          ) : null}
+          <View style={styles.statusPill}>
+            <View style={[styles.dot, isLivePolling ? styles.dotLive : styles.dotIdle]} />
+            <Text style={styles.statusText}>
+              {isDemo ? 'DEMO' : 'VIVO'} · {isLivePolling ? '1s' : 'Pausa'}
+            </Text>
+          </View>
         </View>
       </View>
 
       <View style={styles.titleRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Tablero en Vivo</Text>
+          <Text style={styles.title}>Tablero de instrumentos</Text>
           <Text style={styles.subtitle}>{activeAdapterName ?? 'Sin adaptador'}</Text>
         </View>
         <Pressable
@@ -209,6 +226,43 @@ export function GaugesScreen({ onBack }: GaugesScreenProps) {
               En ralentí suele rondar 2.2–4.5 g/s (varía según el tamaño del motor).
             </Text>
           </View>
+
+          <View style={styles.dualBarRow}>
+            <View style={[styles.barCard, { flex: 1 }]}>
+              <View style={styles.barHeader}>
+                <Text style={styles.barLabel}>Carga motor</Text>
+                <Text style={styles.barValue}>{load !== null ? `${load.toFixed(0)}%` : '—'}</Text>
+              </View>
+              <View style={styles.barTrack}>
+                <View
+                  style={[
+                    styles.barFill,
+                    {
+                      width: `${load !== null ? Math.min(100, load) : 0}%`,
+                      backgroundColor: '#A78BFA',
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+            <View style={[styles.barCard, { flex: 1 }]}>
+              <View style={styles.barHeader}>
+                <Text style={styles.barLabel}>Acelerador (TPS)</Text>
+                <Text style={styles.barValue}>{tps !== null ? `${tps.toFixed(0)}%` : '—'}</Text>
+              </View>
+              <View style={styles.barTrack}>
+                <View
+                  style={[
+                    styles.barFill,
+                    {
+                      width: `${tps !== null ? Math.min(100, tps) : 0}%`,
+                      backgroundColor: '#34D399',
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          </View>
         </View>
       ) : (
         <LiveTelemetryCharts
@@ -217,6 +271,7 @@ export function GaugesScreen({ onBack }: GaugesScreenProps) {
           onTogglePolling={() => (isLivePolling ? stopLivePolling() : startLivePolling(1000))}
         />
       )}
+      </View>
     </ScrollView>
   );
 }
@@ -224,8 +279,36 @@ export function GaugesScreen({ onBack }: GaugesScreenProps) {
 const styles = StyleSheet.create({
   container: {
     padding: 16,
-    gap: 14,
     paddingBottom: 36,
+    alignItems: 'center',
+  },
+  inner: {
+    width: '100%',
+    maxWidth: 720,
+    gap: 14,
+  },
+  navRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  navPill: {
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  navPillText: {
+    color: '#38BDF8',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  dualBarRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
   topRow: {
     flexDirection: 'row',
