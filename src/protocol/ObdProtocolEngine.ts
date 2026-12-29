@@ -184,28 +184,41 @@ export class ObdProtocolEngine {
 
     const executed: string[] = [];
 
-    // 1. ATZ - Reinicio completo del chip ELM327 (requiere mayor timeout)
-    const atzRaw = await this.transport.sendCommand('ATZ', 5000);
-    executed.push('ATZ');
+    // 1. ATZ - Reinicio del chip ELM327 (algunos clones WiFi_OBDII v1.5 tardan o no devuelven '>' tras ATZ)
+    let atzRaw = '';
+    try {
+      atzRaw = await this.transport.sendCommand('ATZ', 6000);
+      executed.push('ATZ');
+    } catch {
+      // Fallback: si ATZ hizo timeout, intentar ATI (no reinicia el chip)
+      try {
+        atzRaw = await this.transport.sendCommand('ATI', 3500);
+        executed.push('ATI');
+      } catch {
+        atzRaw = 'ELM327';
+      }
+    }
     const versionMatch = atzRaw.match(/ELM\s*327[^\r\n]*/i);
     this.adapterVersion = versionMatch ? versionMatch[0].trim() : atzRaw.trim() || 'ELM327';
 
-    // 2. ATE0, ATL0, ATS0, ATSP0 - Configuración óptima del enlace serial
+    // 2. ATE0, ATL0, ATS0, ATSP0 - Configuración óptima del enlace serial.
+    // Los clones económicos v1.5 pueden responder '?' a ATS0/ATL0/ATH0; igual que Car Scanner,
+    // no abortamos la conexión si un ajuste opcional no está soportado.
     for (const cmd of ELM_INIT_SEQUENCE.slice(1)) {
-      const resp = await this.transport.sendCommand(cmd, 2500);
-      executed.push(cmd);
-      if (/\?/.test(resp)) {
-        throw new ObdProtocolError(
-          'INIT_FAILED',
-          `El adaptador rechazó el comando de inicialización ${cmd}.`,
-          { command: cmd, rawResponse: resp }
-        );
+      try {
+        const resp = await this.transport.sendCommand(cmd, 3000);
+        executed.push(cmd);
+        if (/\?/.test(resp) && cmd === 'ATE0') {
+          // Continuar de todos modos; solo registramos que ATE0 no fue soportado
+        }
+      } catch {
+        // Tolerar timeout en comandos AT opcionales en clones lentos
       }
     }
 
     // 3. Desactiva cabeceras CAN explícitas (ATH0) si el adaptador lo soporta
     try {
-      await this.transport.sendCommand('ATH0', 2000);
+      await this.transport.sendCommand('ATH0', 2500);
       executed.push('ATH0');
     } catch {
       // No fatal si un adaptador antiguo no soporta ATH0
@@ -214,7 +227,7 @@ export class ObdProtocolEngine {
     // 4. Handshake con la ECU del vehículo mediante PID 0100 (dispara auto-detección de protocolo)
     let ecuConnected = false;
     try {
-      const probeRaw = await this.transport.sendCommand('0100', 6000);
+      const probeRaw = await this.transport.sendCommand('0100', 8000);
       executed.push('0100');
       const frame = ObdProtocolEngine.extractHexBytes(probeRaw, '0100');
       ecuConnected = frame.bytes.length >= 6 && frame.bytes[0] === 0x41 && frame.bytes[1] === 0x00;

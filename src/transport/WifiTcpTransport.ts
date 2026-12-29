@@ -43,8 +43,8 @@ interface PendingCommand {
 
 const DEFAULT_WIFI_HOST = '192.168.0.10';
 const DEFAULT_WIFI_PORT = 35000;
-const DEFAULT_CONNECT_TIMEOUT_MS = 5000;
-const DEFAULT_COMMAND_TIMEOUT_MS = 3500;
+const DEFAULT_CONNECT_TIMEOUT_MS = 8000;
+const DEFAULT_COMMAND_TIMEOUT_MS = 5000;
 
 /**
  * Transporte WiFi TCP directo para escáneres ELM327 WiFi (ej. Panlong WiFi).
@@ -108,8 +108,10 @@ export class WifiTcpTransport extends BaseObdTransport {
       }, this.connectTimeoutMs);
 
       try {
+        // Nota iOS: no pasar `timeout` corto a createConnection porque react-native-tcp-socket
+        // lo usa como idle timeout; controlamos el timeout de conexión con `connectTimer`.
         const client = factory.createConnection(
-          { host: this.host, port: this.port, timeout: this.connectTimeoutMs },
+          { host: this.host, port: this.port },
           () => {
             if (settled) return;
             settled = true;
@@ -235,8 +237,9 @@ export class WifiTcpTransport extends BaseObdTransport {
       this.pending = { command, resolve, reject, timer };
 
       try {
-        // ELM327 espera únicamente Carriage Return (\r), nunca \r\n
-        this.socket?.write(`${command}\r`, 'ascii');
+        // ELM327 espera únicamente Carriage Return (\r), nunca \r\n.
+        // Algunos adaptadores/drivers iOS prefieren escritura sin especificar 'ascii'.
+        this.socket?.write(`${command}\r`);
       } catch (err) {
         clearTimeout(timer);
         this.pending = null;
