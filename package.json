@@ -1,0 +1,38 @@
+{
+  "name": "obd-system-mvp",
+  "version": "0.1.0",
+  "description": "Fase 1 (MVP) - App móvil de diagnóstico automotriz inteligente OBD-II / ELM327",
+  "main": "expo/AppEntry.js",
+  "private": true,
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "build:web": "expo export --platform web --output-dir dist-web",
+    "server:start": "node --import ./server/ts-resolve.mjs server/src/index.ts",
+    "eas:apk": "npx eas-cli build -p android --profile preview",
+    "eas:ios": "npx eas-cli build -p ios --profile preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ./tests/ts-resolve.mjs --test tests/obdCore.test.ts tests/phase1Features.test.ts tests/scanHistory.test.ts tests/diagnosticExpansion.test.ts tests/vpsBackendAndSync.test.ts"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.19",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.4",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-ble-plx": "^3.2.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
+    "react-native-tcp-socket": "^6.2.0",
+    "react-native-web": "^0.21.4",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

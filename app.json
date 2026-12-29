@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "OBDSystem",
+    "slug": "obd-system-mvp",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.obdsystem.app",
+      "infoPlist": {
+        "NSBluetoothAlwaysUsageDescription": "Necesitamos acceso a Bluetooth para conectarnos a tu escáner OBD-II ELM327.",
+        "NSBluetoothPeripheralUsageDescription": "Necesitamos acceso a Bluetooth para leer diagnósticos del vehículo.",
+        "NSLocalNetworkUsageDescription": "Necesitamos acceso a la red local WiFi para comunicarnos con tu escáner ELM327 en 192.168.0.10:35000."
+      }
+    },
+    "android": {
+      "package": "com.obdsystem.app",
+      "permissions": [
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.INTERNET"
+      ]
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

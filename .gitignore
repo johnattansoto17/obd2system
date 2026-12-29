@@ -1,0 +1,7 @@
+node_modules/
+.expo/
+dist-web/
+.env
+data/scans.json
+*.log
+.DS_Store

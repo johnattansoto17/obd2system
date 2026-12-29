@@ -1,0 +1,13 @@
+# Si defines OBD_DOMAIN=obd.tu-dominio.com en .env, Caddy gestiona HTTPS automático (Let's Encrypt).
+# Si dejas OBD_DOMAIN=:80, funciona de inmediato por HTTP usando la IP pública de tu VPS.
+{$OBD_DOMAIN::80} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	reverse_proxy obdsystem:4000
+}

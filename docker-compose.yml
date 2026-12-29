@@ -1,0 +1,43 @@
+services:
+  obdsystem:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-}
+        EXPO_PUBLIC_API_KEY: ${EXPO_PUBLIC_API_KEY:-}
+    container_name: obdsystem-app
+    restart: unless-stopped
+    environment:
+      PORT: "4000"
+      HOST: "0.0.0.0"
+      DATA_FILE: "/data/scans.json"
+      WEB_DIST_DIR: "/app/dist-web"
+      API_KEY: ${API_KEY:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    volumes:
+      - obdsystem_data:/data
+    expose:
+      - "4000"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: obdsystem-caddy
+    restart: unless-stopped
+    depends_on:
+      obdsystem:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      OBD_DOMAIN: ${OBD_DOMAIN:-:80}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  obdsystem_data:
+  caddy_data:
+  caddy_config:
