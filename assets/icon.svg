@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1220"/>
+      <stop offset="55%" stop-color="#132238"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="pulse" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="512" cy="512" r="330" fill="none" stroke="url(#ring)" stroke-width="26" stroke-opacity="0.92"/>
+  <circle cx="512" cy="512" r="270" fill="#0B1220" fill-opacity="0.65" stroke="#1E293B" stroke-width="8"/>
+  <!-- Engine/diagnostic outline -->
+  <path d="M350 400h324l36 52v188c0 24-18 42-42 42H356c-24 0-42-18-42-42V452l36-52z" fill="none" stroke="#E2E8F0" stroke-width="26" stroke-linejoin="round"/>
+  <path d="M430 400v-52h164v52" fill="none" stroke="#E2E8F0" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Heartbeat / telemetry waveform -->
+  <polyline points="240,545 365,545 415,470 480,620 545,425 605,575 645,545 784,545" fill="none" stroke="url(#pulse)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Status dot -->
+  <circle cx="512" cy="765" r="20" fill="#34D399"/>
+</svg>

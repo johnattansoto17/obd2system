@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { UrgencyBadge } from '../components/common/UrgencyBadge';
 import { LiveTelemetryCharts } from '../components/telemetry/LiveTelemetryCharts';
+import { OtherLightsInfoCard } from '../components/telemetry/OtherLightsInfoCard';
+import { PlainSummaryCard } from '../components/telemetry/PlainSummaryCard';
 import { ReadinessFreezeFrameCard } from '../components/telemetry/ReadinessFreezeFrameCard';
 import { VehicleProfileCard } from '../components/telemetry/VehicleProfileCard';
 import { VehicleZoneMap } from '../components/vehicle-map/VehicleZoneMap';
@@ -74,6 +76,16 @@ export function DashboardScreen({
 
       <VehicleProfileCard vin={report.vin} />
 
+      <PlainSummaryCard
+        report={report}
+        isDemoMode={activeTransportType === 'mock_simulator'}
+        onSelectFinding={onSelectFinding}
+        onSwitchToRealScanner={() => void disconnect()}
+        onShareWorkshopReport={() => void shareCurrentReport()}
+      />
+
+      <OtherLightsInfoCard />
+
       <View style={styles.summaryCard}>
         <View style={styles.headerRow}>
           <Text style={styles.scoreText}>Salud del Vehículo: {report.healthScore}/100</Text>
@@ -103,7 +115,7 @@ export function DashboardScreen({
             style={styles.toolBtn}
             onPress={() => void shareCurrentReport()}
           >
-            <Text style={styles.toolBtnText}>Reporte taller</Text>
+            <Text style={styles.toolBtnText}>Mandar al mecánico</Text>
           </Pressable>
 
           {onOpenHistory ? (
