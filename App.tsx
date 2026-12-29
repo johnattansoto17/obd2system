@@ -6,42 +6,56 @@ import type { DiagnosticFinding } from './src/diagnostics/DiagnosticRuleEngine';
 import { ConnectionScreen } from './src/screens/ConnectionScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { DiagnosisDetailScreen } from './src/screens/DiagnosisDetailScreen';
+import { GaugesScreen } from './src/screens/GaugesScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
+import { HomeHubScreen } from './src/screens/HomeHubScreen';
 import { useDiagnosticStore } from './src/store/useDiagnosticStore';
+
+type ActiveView = 'hub' | 'gauges' | 'diagnosis' | 'history' | 'connection';
 
 export default function App() {
   const connectionStatus = useDiagnosticStore((s) => s.connectionStatus);
   const [selectedFinding, setSelectedFinding] = useState<DiagnosticFinding | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
+  const [activeView, setActiveView] = useState<ActiveView>('hub');
   const [historyEntryId, setHistoryEntryId] = useState<string | null>(null);
 
   const openHistory = (entryId?: string | null) => {
     setHistoryEntryId(entryId ?? null);
-    setShowHistory(true);
+    setActiveView('history');
   };
 
   const closeHistory = () => {
-    setShowHistory(false);
     setHistoryEntryId(null);
+    setActiveView('hub');
   };
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.root}>
         <StatusBar style="light" />
-        {showHistory ? (
+        {activeView === 'history' ? (
           <HistoryScreen onBack={closeHistory} initialEntryId={historyEntryId} />
-        ) : connectionStatus !== 'connected' ? (
+        ) : connectionStatus !== 'connected' || activeView === 'connection' ? (
           <ConnectionScreen onOpenHistory={() => openHistory(null)} />
         ) : selectedFinding ? (
           <DiagnosisDetailScreen
             finding={selectedFinding}
             onBack={() => setSelectedFinding(null)}
           />
-        ) : (
+        ) : activeView === 'gauges' ? (
+          <GaugesScreen onBack={() => setActiveView('hub')} />
+        ) : activeView === 'diagnosis' ? (
           <DashboardScreen
             onSelectFinding={setSelectedFinding}
             onOpenHistory={openHistory}
+            onBack={() => setActiveView('hub')}
+          />
+        ) : (
+          <HomeHubScreen
+            onOpenGauges={() => setActiveView('gauges')}
+            onOpenDiagnosis={() => setActiveView('diagnosis')}
+            onOpenHistory={() => openHistory(null)}
+            onOpenConnection={() => setActiveView('connection')}
           />
         )}
       </SafeAreaView>

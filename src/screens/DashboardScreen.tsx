@@ -15,6 +15,7 @@ import type { VehicleZone } from '../types/obd';
 interface DashboardScreenProps {
   onSelectFinding: (finding: DiagnosticFinding) => void;
   onOpenHistory?: (entryId?: string | null) => void;
+  onBack?: () => void;
 }
 
 const SCENARIOS = MockSimulatorTransport.getAvailableScenarios();
@@ -22,6 +23,7 @@ const SCENARIOS = MockSimulatorTransport.getAvailableScenarios();
 export function DashboardScreen({
   onSelectFinding,
   onOpenHistory,
+  onBack,
 }: DashboardScreenProps) {
   const {
     report,
@@ -66,6 +68,23 @@ export function DashboardScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      {onBack && (
+        <Pressable
+          onPress={onBack}
+          style={{
+            alignSelf: 'flex-start',
+            backgroundColor: '#111827',
+            borderWidth: 1,
+            borderColor: '#1E293B',
+            borderRadius: 10,
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+            marginBottom: 4,
+          }}
+        >
+          <Text style={{ color: '#E2E8F0', fontSize: 12, fontWeight: '700' }}>← Menú</Text>
+        </Pressable>
+      )}
       <View style={styles.headerRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.adapterText}>{activeAdapterName}</Text>
