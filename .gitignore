@@ -3,5 +3,8 @@ node_modules/
 dist-web/
 .env
 data/scans.json
+data/*.db
+data/*.db-wal
+data/*.db-shm
 *.log
 .DS_Store

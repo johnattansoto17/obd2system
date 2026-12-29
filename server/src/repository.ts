@@ -17,6 +17,23 @@ export interface PersistentScanRepositoryOptions {
   maxEntries?: number;
 }
 
+export interface ScanLookupResult {
+  entry: ScanHistoryEntry;
+  previousEntry: ScanHistoryEntry | null;
+  comparison: ScanComparisonResult | null;
+}
+
+export interface ScanRepository {
+  list(filter?: ScanHistoryFilter): Promise<ScanHistoryEntry[]>;
+  getById(id: string): Promise<ScanLookupResult | null>;
+  upsert(entry: ScanHistoryEntry): Promise<ScanHistoryEntry>;
+  addMaintenanceAction(
+    entryId: string,
+    input: AddMaintenanceActionInput
+  ): Promise<ScanHistoryEntry | null>;
+  remove(entryId: string): Promise<boolean>;
+}
+
 const DEFAULT_MAX_ENTRIES = 1000;
 
 /**
@@ -24,7 +41,7 @@ const DEFAULT_MAX_ENTRIES = 1000;
  * para almacenar escaneos y bitácoras en un volumen Docker (`/data/scans.json`).
  * Sin dependencias nativas C++, 100% portable en Node Alpine.
  */
-export class FileScanRepository {
+export class FileScanRepository implements ScanRepository {
   private readonly dataFilePath: string;
   private readonly maxEntries: number;
   private writeQueue: Promise<void> = Promise.resolve();

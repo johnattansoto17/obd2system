@@ -12,10 +12,10 @@ import {
   formatReportAsText,
 } from '../../src/services/WorkshopReportService';
 import type { UrgencyLevel } from '../../src/types/obd';
-import { FileScanRepository } from './repository';
+import type { ScanRepository } from './repository';
 
 export interface ObdServerOptions {
-  repository: FileScanRepository;
+  repository: ScanRepository;
   /** Carpeta con el build estático de Expo Web (`npx expo export --platform web`) */
   webDistDir?: string | null;
   /** Clave API opcional para proteger escritura/lectura en `/api/*` */
@@ -133,7 +133,7 @@ async function handleApiRequest(
   res: ServerResponse,
   pathname: string,
   url: URL,
-  repository: FileScanRepository
+  repository: ScanRepository
 ): Promise<void> {
   // GET /api/scans
   if (pathname === '/api/scans' && req.method === 'GET') {
