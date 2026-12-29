@@ -21,7 +21,28 @@ export interface PushScanResponse {
   shareUrl: string;
 }
 
+export interface CloudUser {
+  id: string;
+  email: string;
+  name: string;
+  role: 'admin' | 'taller';
+  createdAt: number;
+}
+
+export interface AuthStatusResponse {
+  hasUsers: boolean;
+  authenticated: boolean;
+  user: CloudUser | null;
+}
+
+export interface AuthSessionResponse {
+  token: string;
+  user: CloudUser;
+}
+
 const DEFAULT_TIMEOUT_MS = 8000;
+const AUTH_TOKEN_STORAGE_KEY = 'obdsystem_auth_token';
+let inMemoryAuthToken: string | null = null;
 
 /**
  * Cliente HTTP offline-first para sincronizar escaneos, bitácoras y reportes
@@ -145,6 +166,73 @@ export class CloudSyncService {
     return Boolean(res.deleted);
   }
 
+  public getStoredToken(): string | null {
+    if (inMemoryAuthToken) return inMemoryAuthToken;
+    try {
+      const ls = (globalThis as { localStorage?: Storage }).localStorage;
+      const saved = ls?.getItem(AUTH_TOKEN_STORAGE_KEY);
+      if (saved) {
+        inMemoryAuthToken = saved;
+        return saved;
+      }
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+    return null;
+  }
+
+  public setStoredToken(token: string | null): void {
+    inMemoryAuthToken = token;
+    try {
+      const ls = (globalThis as { localStorage?: Storage }).localStorage;
+      if (token) ls?.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+      else ls?.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  }
+
+  public async getAuthStatus(): Promise<AuthStatusResponse> {
+    const base = this.requireBaseUrl();
+    return this.requestJson<AuthStatusResponse>(`${base}/api/auth/status`, {
+      method: 'GET',
+    });
+  }
+
+  public async login(email: string, password: string): Promise<AuthSessionResponse> {
+    const base = this.requireBaseUrl();
+    const res = await this.requestJson<AuthSessionResponse>(`${base}/api/auth/login`, {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    if (res.token) this.setStoredToken(res.token);
+    return res;
+  }
+
+  public async register(
+    name: string,
+    email: string,
+    password: string
+  ): Promise<AuthSessionResponse> {
+    const base = this.requireBaseUrl();
+    const res = await this.requestJson<AuthSessionResponse>(`${base}/api/auth/register`, {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    });
+    if (res.token) this.setStoredToken(res.token);
+    return res;
+  }
+
+  public async logout(): Promise<void> {
+    const base = this.getBaseUrl();
+    if (base) {
+      await this.requestJson<{ ok?: boolean }>(`${base}/api/auth/logout`, {
+        method: 'POST',
+      }).catch(() => undefined);
+    }
+    this.setStoredToken(null);
+  }
+
   private getApiKey(): string | null {
     if (this.explicitApiKey !== undefined) {
       return this.explicitApiKey?.trim() || null;
@@ -180,10 +268,15 @@ export class CloudSyncService {
     if (apiKey) {
       headers['x-api-key'] = apiKey;
     }
+    const token = this.getStoredToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
 
     try {
       const response = await fetchFn(url, {
         ...init,
+        credentials: 'same-origin',
         headers: {
           ...headers,
           ...(init.headers as Record<string, string> | undefined),

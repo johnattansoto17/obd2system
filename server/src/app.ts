@@ -12,10 +12,15 @@ import {
   formatReportAsText,
 } from '../../src/services/WorkshopReportService';
 import type { UrgencyLevel } from '../../src/types/obd';
+import type { AuthRepository, PublicUser } from './authRepository';
 import type { ScanRepository } from './repository';
 
 export interface ObdServerOptions {
   repository: ScanRepository;
+  /** Repositorio SQLite opcional de usuarios y sesiones */
+  authRepository?: AuthRepository | null;
+  /** Permite registro público cuando ya existe al menos un usuario (por defecto false) */
+  allowPublicRegister?: boolean;
   /** Carpeta con el build estático de Expo Web (`npx expo export --platform web`) */
   webDistDir?: string | null;
   /** Clave API opcional para proteger escritura/lectura en `/api/*` */
@@ -23,6 +28,8 @@ export interface ObdServerOptions {
   /** Origen CORS permitido (por defecto `*`) */
   corsOrigin?: string;
 }
+
+const SESSION_COOKIE_NAME = 'obd_session';
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -50,7 +57,8 @@ const MAX_BODY_BYTES = 1_048_576; // 1 MB
  * - Hosting estático del build Expo Web (`dist-web/`) con fallback SPA
  */
 export function createObdVpsServer(options: ObdServerOptions): Server {
-  const { repository, webDistDir, apiKey } = options;
+  const { repository, authRepository, webDistDir, apiKey } = options;
+  const allowPublicRegister = Boolean(options.allowPublicRegister);
   const corsOrigin = options.corsOrigin ?? '*';
   const resolvedWebDir = webDistDir ? resolve(webDistDir) : null;
 
@@ -102,10 +110,20 @@ export function createObdVpsServer(options: ObdServerOptions): Server {
         return;
       }
 
+      // 2.5. Endpoints de autenticación `/api/auth/*`
+      if (pathname.startsWith('/api/auth/')) {
+        await handleAuthRequest(req, res, pathname, authRepository ?? null, allowPublicRegister);
+        return;
+      }
+
       // 3. Rutas protegidas `/api/*`
       if (pathname.startsWith('/api/')) {
-        if (!isAuthorized(req, apiKey)) {
-          sendJson(res, 401, { error: 'No autorizado. Verifica el encabezado x-api-key.' });
+        const sessionUser = resolveSessionUser(req, authRepository ?? null);
+        const hasUsers = authRepository ? authRepository.countUsers() > 0 : false;
+        if (!isAuthorized(req, apiKey, sessionUser, hasUsers)) {
+          sendJson(res, 401, {
+            error: 'No autorizado. Inicia sesión o verifica el encabezado x-api-key.',
+          });
           return;
         }
 
@@ -308,23 +326,174 @@ async function tryServeStaticWeb(
   return false;
 }
 
-function isAuthorized(req: IncomingMessage, expectedApiKey?: string | null): boolean {
-  if (!expectedApiKey) return true;
-  const headerKey = req.headers['x-api-key'];
-  if (typeof headerKey === 'string' && headerKey === expectedApiKey) {
-    return true;
+function isAuthorized(
+  req: IncomingMessage,
+  expectedApiKey?: string | null,
+  sessionUser?: PublicUser | null,
+  hasUsers = false
+): boolean {
+  if (sessionUser) return true;
+
+  if (expectedApiKey) {
+    const headerKey = req.headers['x-api-key'];
+    if (typeof headerKey === 'string' && headerKey === expectedApiKey) {
+      return true;
+    }
+    const auth = req.headers.authorization;
+    if (typeof auth === 'string' && auth === `Bearer ${expectedApiKey}`) {
+      return true;
+    }
+    return false;
   }
+
+  return !hasUsers;
+}
+
+function extractSessionToken(req: IncomingMessage): string | null {
   const auth = req.headers.authorization;
-  if (typeof auth === 'string' && auth === `Bearer ${expectedApiKey}`) {
-    return true;
+  if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
+    const bearer = auth.slice(7).trim();
+    if (bearer) return bearer;
   }
-  return false;
+  const cookieHeader = req.headers.cookie;
+  if (typeof cookieHeader === 'string') {
+    for (const part of cookieHeader.split(';')) {
+      const [rawKey, ...rest] = part.trim().split('=');
+      if (rawKey === SESSION_COOKIE_NAME) {
+        const val = decodeURIComponent(rest.join('='));
+        if (val) return val;
+      }
+    }
+  }
+  return null;
+}
+
+function resolveSessionUser(
+  req: IncomingMessage,
+  authRepository: AuthRepository | null
+): PublicUser | null {
+  if (!authRepository) return null;
+  const token = extractSessionToken(req);
+  if (!token) return null;
+  return authRepository.getUserByToken(token);
+}
+
+function setSessionCookie(req: IncomingMessage, res: ServerResponse, token: string): void {
+  const isHttps =
+    req.headers['x-forwarded-proto'] === 'https' ||
+    Boolean((req.socket as { encrypted?: boolean }).encrypted);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${30 * 24 * 60 * 60}`,
+  ];
+  if (isHttps) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookie(res: ServerResponse): void {
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
+  );
+}
+
+async function handleAuthRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  pathname: string,
+  authRepository: AuthRepository | null,
+  allowPublicRegister: boolean
+): Promise<void> {
+  if (!authRepository) {
+    sendJson(res, 503, { error: 'Autenticación no habilitada en este servidor.' });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/auth/status') {
+    const user = resolveSessionUser(req, authRepository);
+    sendJson(res, 200, {
+      hasUsers: authRepository.countUsers() > 0,
+      authenticated: Boolean(user),
+      user,
+    });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/auth/me') {
+    const user = resolveSessionUser(req, authRepository);
+    if (!user) {
+      sendJson(res, 401, { error: 'Sesión no iniciada.' });
+      return;
+    }
+    sendJson(res, 200, { user });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/register') {
+    const existingCount = authRepository.countUsers();
+    const currentUser = resolveSessionUser(req, authRepository);
+    const puedeCrear =
+      existingCount === 0 || allowPublicRegister || currentUser?.role === 'admin';
+
+    if (!puedeCrear) {
+      sendJson(res, 403, {
+        error: 'El registro público está cerrado. Solicita una cuenta al administrador.',
+      });
+      return;
+    }
+
+    const body = (await readJsonBody(req)) as { name?: string; email?: string; password?: string };
+    const user = authRepository.createUser({
+      name: String(body.name ?? ''),
+      email: String(body.email ?? ''),
+      password: String(body.password ?? ''),
+      role: existingCount === 0 ? 'admin' : 'taller',
+    });
+    const session = authRepository.createSession(user.id);
+    setSessionCookie(req, res, session.token);
+    sendJson(res, 201, { token: session.token, user });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/login') {
+    const body = (await readJsonBody(req)) as { email?: string; password?: string };
+    const user = authRepository.verifyCredentials(
+      String(body.email ?? ''),
+      String(body.password ?? '')
+    );
+    if (!user) {
+      sendJson(res, 401, { error: 'Correo o contraseña incorrectos.' });
+      return;
+    }
+    const session = authRepository.createSession(user.id);
+    setSessionCookie(req, res, session.token);
+    sendJson(res, 200, { token: session.token, user });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/logout') {
+    const token = extractSessionToken(req);
+    if (token) {
+      authRepository.deleteSession(token);
+    }
+    clearSessionCookie(res);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  sendJson(res, 404, { error: 'Endpoint de autenticación no encontrado.' });
 }
 
 function applyCorsHeaders(res: ServerResponse, corsOrigin: string): void {
   res.setHeader('Access-Control-Allow-Origin', corsOrigin);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-api-key');
+  if (corsOrigin !== '*') {
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+  }
 }
 
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown): void {

@@ -7,6 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { CloudAuthCard } from '../components/common/CloudAuthCard';
 import { UrgencyBadge } from '../components/common/UrgencyBadge';
 import type {
   MaintenanceActionType,
@@ -377,6 +378,7 @@ export function HistoryScreen({ onBack, initialEntryId = null }: HistoryScreenPr
       </View>
 
       <Text style={styles.title}>Historial y Bitácora</Text>
+      <CloudAuthCard />
       <Text style={styles.metaText}>
         Filtra por VIN o código DTC, registra limpiezas/reemplazos y comparte reportes técnicos.
       </Text>

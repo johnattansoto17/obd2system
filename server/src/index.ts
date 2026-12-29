@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { createObdVpsServer } from './app';
+import { AuthRepository } from './authRepository';
 import { SqliteScanRepository } from './sqliteRepository';
 
 const port = Number(process.env.PORT ?? 4000);
@@ -15,9 +16,11 @@ const webDistDir = process.env.WEB_DIST_DIR
   ? resolve(process.env.WEB_DIST_DIR)
   : resolve('./dist-web');
 const apiKey = process.env.API_KEY?.trim() || null;
+const allowPublicRegister = process.env.ALLOW_PUBLIC_REGISTER === 'true';
 const corsOrigin = process.env.CORS_ORIGIN?.trim() || '*';
 
 const repository = new SqliteScanRepository({ dbFilePath });
+const authRepository = new AuthRepository(dbFilePath);
 
 async function start(): Promise<void> {
   const migrated = await repository.migrateFromJsonIfNeeded(legacyJsonPath);
@@ -27,6 +30,8 @@ async function start(): Promise<void> {
 
   const server = createObdVpsServer({
     repository,
+    authRepository,
+    allowPublicRegister,
     webDistDir,
     apiKey,
     corsOrigin,
@@ -37,13 +42,14 @@ async function start(): Promise<void> {
     console.log(`[OBDSystem VPS] Base de datos SQLite (WAL): ${dbFilePath}`);
     console.log(`[OBDSystem VPS] Bundle Web estático: ${webDistDir}`);
     console.log(
-      `[OBDSystem VPS] Autenticación API_KEY: ${apiKey ? 'ACTIVA' : 'desactivada (modo abierto)'}`
+      `[OBDSystem VPS] Usuarios registrados: ${authRepository.countUsers()} | API_KEY: ${apiKey ? 'ACTIVA' : 'desactivada'}`
     );
   });
 
   const shutdown = () => {
     console.log('[OBDSystem VPS] Cerrando servidor...');
     server.close(() => {
+      authRepository.close();
       repository.close();
       process.exit(0);
     });
