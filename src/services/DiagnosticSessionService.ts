@@ -8,7 +8,9 @@ import type {
 } from '../transport/ObdTransport';
 import { MockSimulatorTransport } from '../transport/MockSimulatorTransport';
 import type {
+  FreezeFrameSnapshot,
   LiveTelemetrySnapshot,
+  ReadinessReport,
   SimulatorScenarioId,
 } from '../types/obd';
 
@@ -88,6 +90,16 @@ export class DiagnosticSessionService {
       throw new Error('No existe una sesión OBD-II inicializada.');
     }
     return this.protocol.readLiveTelemetrySnapshot({ measureRpmInstability: false });
+  }
+
+  public async readReadiness(): Promise<ReadinessReport | null> {
+    if (!this.protocol) return null;
+    return this.protocol.readReadinessStatus();
+  }
+
+  public async readFreezeFrame(): Promise<FreezeFrameSnapshot | null> {
+    if (!this.protocol) return null;
+    return this.protocol.readFreezeFrame();
   }
 
   public async clearFaultCodes(): Promise<boolean> {

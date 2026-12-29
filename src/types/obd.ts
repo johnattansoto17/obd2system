@@ -80,3 +80,35 @@ export interface SimulatorScenarioMetadata {
   subtitle: string;
   vin: string;
 }
+
+export type ReadinessMonitorStatus = 'ready' | 'not_ready' | 'not_supported';
+
+export interface ReadinessMonitor {
+  id: string;
+  label: string;
+  status: ReadinessMonitorStatus;
+  continuous: boolean;
+}
+
+export interface ReadinessReport {
+  milOn: boolean;
+  dtcCount: number;
+  ignitionType: 'spark' | 'compression';
+  monitors: ReadinessMonitor[];
+  readyCount: number;
+  incompleteCount: number;
+  /** true cuando MIL está apagado y todos los monitores soportados están listos */
+  smogReady: boolean;
+}
+
+export interface FreezeFrameSnapshot {
+  /** Código DTC que disparó el cuadro congelado (PID 0202) */
+  dtcCode: string;
+  rpm: number | null;
+  coolantTempC: number | null;
+  speedKmh: number | null;
+  engineLoadPct: number | null;
+  shortTermFuelTrimPct: number | null;
+  longTermFuelTrimPct: number | null;
+  mafGramsPerSec: number | null;
+}

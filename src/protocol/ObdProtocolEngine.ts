@@ -2,8 +2,11 @@ import type {
   DecodedPidReading,
   DtcRecord,
   DtcStatus,
+  FreezeFrameSnapshot,
   LiveTelemetrySnapshot,
   PidCode,
+  ReadinessMonitor,
+  ReadinessReport,
 } from '../types/obd';
 import type { ObdTransport } from '../transport/ObdTransport';
 
@@ -238,6 +241,171 @@ export class ObdProtocolEngine {
       protocolDescription: this.protocolDescription,
       ecuConnected,
       commandsExecuted: executed,
+    };
+  }
+
+  /**
+   * Lee los monitores de verificación de emisiones I/M Readiness (PID 0101).
+   * Devuelve `null` si la ECU no lo soporta (`NO_DATA`).
+   */
+  public async readReadinessStatus(): Promise<ReadinessReport | null> {
+    try {
+      const raw = await this.transport.sendCommand('0101');
+      return ObdProtocolEngine.decodeReadinessResponse(raw);
+    } catch (err) {
+      if (err instanceof ObdProtocolError && err.code === 'NO_DATA') {
+        return null;
+      }
+      return null;
+    }
+  }
+
+  /**
+   * Lee el Cuadro Congelado (Mode 02 / Freeze Frame) capturado por la ECU
+   * cuando se encendió el último código de falla.
+   */
+  public async readFreezeFrame(): Promise<FreezeFrameSnapshot | null> {
+    try {
+      const rawDtc = await this.transport.sendCommand('0202');
+      ObdProtocolEngine.assertNoElmError(rawDtc, '0202');
+      const { bytes } = ObdProtocolEngine.extractHexBytes(rawDtc, '0202');
+      const idx = findServicePidHeader(bytes, 0x42, 0x02);
+      if (idx === -1 || bytes.length < idx + 4) return null;
+      const b0 = bytes[idx + 2]!;
+      const b1 = bytes[idx + 3]!;
+      if (b0 === 0 && b1 === 0) return null;
+
+      const dtcCode = ObdProtocolEngine.decodeDtcPair(b0, b1);
+
+      const safeMode02 = async (
+        pidByte: number,
+        pidHex: string,
+        expectedBytes: number,
+        decode: (data: readonly number[]) => number
+      ): Promise<number | null> => {
+        try {
+          const cmd = `02${pidHex}`;
+          const raw = await this.transport.sendCommand(cmd);
+          ObdProtocolEngine.assertNoElmError(raw, cmd);
+          const parsed = ObdProtocolEngine.extractHexBytes(raw, cmd);
+          const headerIdx = findServicePidHeader(parsed.bytes, 0x42, pidByte);
+          if (headerIdx === -1) return null;
+          const data = parsed.bytes.slice(headerIdx + 2, headerIdx + 2 + expectedBytes);
+          if (data.length < expectedBytes) return null;
+          return decode(data);
+        } catch {
+          return null;
+        }
+      };
+
+      const rpm = await safeMode02(0x0c, '0C', 2, (b) => roundTo((b[0]! * 256 + b[1]!) / 4, 1));
+      const coolantTempC = await safeMode02(0x05, '05', 1, (b) => b[0]! - 40);
+      const speedKmh = await safeMode02(0x0d, '0D', 1, (b) => b[0]!);
+      const engineLoadPct = await safeMode02(0x04, '04', 1, (b) =>
+        roundTo((b[0]! * 100) / 255, 1)
+      );
+      const shortTermFuelTrimPct = await safeMode02(0x06, '06', 1, (b) =>
+        roundTo(((b[0]! - 128) * 100) / 128, 2)
+      );
+      const longTermFuelTrimPct = await safeMode02(0x07, '07', 1, (b) =>
+        roundTo(((b[0]! - 128) * 100) / 128, 2)
+      );
+      const mafGramsPerSec = await safeMode02(0x10, '10', 2, (b) =>
+        roundTo((b[0]! * 256 + b[1]!) / 100, 2)
+      );
+
+      return {
+        dtcCode,
+        rpm,
+        coolantTempC,
+        speedKmh,
+        engineLoadPct,
+        shortTermFuelTrimPct,
+        longTermFuelTrimPct,
+        mafGramsPerSec,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Decodifica la respuesta hexadecimal de PID 0101 (`41 01 A B C D`) según SAE J1979.
+   */
+  public static decodeReadinessResponse(rawResponse: string): ReadinessReport {
+    ObdProtocolEngine.assertNoElmError(rawResponse, '0101');
+    const { bytes: allBytes } = ObdProtocolEngine.extractHexBytes(rawResponse, '0101');
+    const headerIdx = findServicePidHeader(allBytes, 0x41, 0x01);
+    const bytes = headerIdx >= 0 ? allBytes.slice(headerIdx + 2, headerIdx + 6) : [];
+    if (bytes.length < 4) {
+      throw new ObdProtocolError(
+        'PARSE_ERROR',
+        `Respuesta 0101 incompleta (${bytes.length} bytes de 4 esperados).`,
+        { command: '0101', rawResponse }
+      );
+    }
+
+    const byteA = bytes[0]!;
+    const byteB = bytes[1]!;
+    const byteC = bytes[2]!;
+    const byteD = bytes[3]!;
+
+    const milOn = (byteA & 0x80) !== 0;
+    const dtcCount = byteA & 0x7f;
+    const ignitionType: 'spark' | 'compression' = (byteB & 0x08) !== 0 ? 'compression' : 'spark';
+
+    const buildMonitor = (
+      id: string,
+      label: string,
+      supported: boolean,
+      incomplete: boolean,
+      continuous: boolean
+    ): ReadinessMonitor => ({
+      id,
+      label,
+      continuous,
+      status: !supported ? 'not_supported' : incomplete ? 'not_ready' : 'ready',
+    });
+
+    const monitors: ReadinessMonitor[] = [
+      buildMonitor('misfire', 'Fallas de encendido', (byteB & 0x01) !== 0, (byteB & 0x10) !== 0, true),
+      buildMonitor('fuel', 'Sistema de combustible', (byteB & 0x02) !== 0, (byteB & 0x20) !== 0, true),
+      buildMonitor('components', 'Componentes integrales', (byteB & 0x04) !== 0, (byteB & 0x40) !== 0, true),
+    ];
+
+    if (ignitionType === 'spark') {
+      monitors.push(
+        buildMonitor('catalyst', 'Catalizador', (byteC & 0x01) !== 0, (byteD & 0x01) !== 0, false),
+        buildMonitor('heated_cat', 'Catalizador calefactado', (byteC & 0x02) !== 0, (byteD & 0x02) !== 0, false),
+        buildMonitor('evap', 'Sistema EVAP', (byteC & 0x04) !== 0, (byteD & 0x04) !== 0, false),
+        buildMonitor('sec_air', 'Aire secundario', (byteC & 0x08) !== 0, (byteD & 0x08) !== 0, false),
+        buildMonitor('o2_sensor', 'Sensor de O2', (byteC & 0x20) !== 0, (byteD & 0x20) !== 0, false),
+        buildMonitor('o2_heater', 'Calentador O2', (byteC & 0x40) !== 0, (byteD & 0x40) !== 0, false),
+        buildMonitor('egr_vvt', 'EGR / VVT', (byteC & 0x80) !== 0, (byteD & 0x80) !== 0, false)
+      );
+    } else {
+      monitors.push(
+        buildMonitor('nmhc_cat', 'Catalizador NMHC', (byteC & 0x01) !== 0, (byteD & 0x01) !== 0, false),
+        buildMonitor('nox_scr', 'NOx / SCR', (byteC & 0x02) !== 0, (byteD & 0x02) !== 0, false),
+        buildMonitor('boost', 'Presión de turbo', (byteC & 0x08) !== 0, (byteD & 0x08) !== 0, false),
+        buildMonitor('exhaust_gas', 'Sensor gases escape', (byteC & 0x20) !== 0, (byteD & 0x20) !== 0, false),
+        buildMonitor('pm_filter', 'Filtro partículas (DPF)', (byteC & 0x40) !== 0, (byteD & 0x40) !== 0, false),
+        buildMonitor('egr_vvt', 'EGR / VVT', (byteC & 0x80) !== 0, (byteD & 0x80) !== 0, false)
+      );
+    }
+
+    const supported = monitors.filter((m) => m.status !== 'not_supported');
+    const readyCount = supported.filter((m) => m.status === 'ready').length;
+    const incompleteCount = supported.filter((m) => m.status === 'not_ready').length;
+
+    return {
+      milOn,
+      dtcCount,
+      ignitionType,
+      monitors,
+      readyCount,
+      incompleteCount,
+      smogReady: !milOn && incompleteCount === 0,
     };
   }
 

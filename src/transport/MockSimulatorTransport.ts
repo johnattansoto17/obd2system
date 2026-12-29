@@ -299,6 +299,60 @@ export class MockSimulatorTransport extends BaseObdTransport {
     if (compactCmd === '0100') {
       return this.formatHexBytes([0x41, 0x00, 0x1e, 0x1b, 0x80, 0x01]);
     }
+    // PID 0101 - I/M Readiness (Monitores de verificación SAE J1979)
+    if (compactCmd === '0101') {
+      const milBit = this.activeDtcs.length > 0 ? 0x80 : 0x00;
+      const byteA = milBit | Math.min(0x7f, this.activeDtcs.length);
+      // Spark ignition + misfire/fuel/components soportados y completos
+      const byteB = 0x07;
+      // Catalyst + EVAP + O2 + O2 Heater + EGR/VVT soportados
+      const byteC = 0xe5;
+      // Si se borraron DTCs (lista vacía en escenario B/C) o hay falla activa, marcar monitores pendientes
+      const clearedFaulty =
+        this.activeDtcs.length === 0 && this.scenarioId !== 'healthy_idle';
+      let byteD = 0x00;
+      if (this.activeDtcs.length > 0) {
+        byteD = this.scenarioId === 'misfire_vvt_sync' ? 0xa5 : 0x21;
+      } else if (clearedFaulty) {
+        byteD = 0xe5;
+      }
+      return this.formatHexBytes([0x41, 0x01, byteA, byteB, byteC, byteD]);
+    }
+    // Modo 02 - Freeze Frame (Cuadro congelado del DTC activo principal)
+    if (compactCmd.startsWith('02')) {
+      const firstDtc = this.activeDtcs[0];
+      if (!firstDtc) {
+        return 'NO DATA';
+      }
+      if (compactCmd === '0202') {
+        const dtcHex = encodeDtcToBytes(firstDtc);
+        return this.formatHexBytes([0x42, 0x02, dtcHex[0], dtcHex[1]]);
+      }
+      if (compactCmd === '020C') {
+        const encoded = Math.round((profile.rpmBase + 1350) * 4);
+        return this.formatHexBytes([0x42, 0x0c, (encoded >> 8) & 0xff, encoded & 0xff]);
+      }
+      if (compactCmd === '0205') {
+        return this.formatHexBytes([0x42, 0x05, clampByte(Math.round(profile.coolantTempC + 4 + 40))]);
+      }
+      if (compactCmd === '020D') {
+        return this.formatHexBytes([0x42, 0x0d, this.scenarioId === 'misfire_vvt_sync' ? 42 : 68]);
+      }
+      if (compactCmd === '0204') {
+        return this.formatHexBytes([0x42, 0x04, clampByte(Math.round(((profile.engineLoadPct + 18) * 255) / 100))]);
+      }
+      if (compactCmd === '0206') {
+        return this.formatHexBytes([0x42, 0x06, encodeFuelTrimByte(profile.stftBasePct + 2.2)]);
+      }
+      if (compactCmd === '0207') {
+        return this.formatHexBytes([0x42, 0x07, encodeFuelTrimByte(profile.ltftBasePct)]);
+      }
+      if (compactCmd === '0210') {
+        const encoded = Math.round((profile.mafBaseGramsPerSec + 3.2) * 100);
+        return this.formatHexBytes([0x42, 0x10, (encoded >> 8) & 0xff, encoded & 0xff]);
+      }
+      return 'NO DATA';
+    }
     if (compactCmd === '0120') {
       return this.formatHexBytes([0x41, 0x20, 0x00, 0x00, 0x00, 0x01]);
     }

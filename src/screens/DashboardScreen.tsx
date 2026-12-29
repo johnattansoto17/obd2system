@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { UrgencyBadge } from '../components/common/UrgencyBadge';
 import { LiveTelemetryCharts } from '../components/telemetry/LiveTelemetryCharts';
+import { ReadinessFreezeFrameCard } from '../components/telemetry/ReadinessFreezeFrameCard';
 import { VehicleZoneMap } from '../components/vehicle-map/VehicleZoneMap';
 import type { DiagnosticFinding } from '../diagnostics/DiagnosticRuleEngine';
 import { useDiagnosticStore } from '../store/useDiagnosticStore';
@@ -21,6 +22,8 @@ export function DashboardScreen({
 }: DashboardScreenProps) {
   const {
     report,
+    readiness,
+    freezeFrame,
     telemetry,
     telemetryHistory,
     isLivePolling,
@@ -151,6 +154,9 @@ export function DashboardScreen({
         isLivePolling={isLivePolling}
         onTogglePolling={() => (isLivePolling ? stopLivePolling() : startLivePolling(1000))}
       />
+
+      {/* Monitores de Verificación (I/M Readiness 0101) y Cuadro Congelado (Mode 02) */}
+      <ReadinessFreezeFrameCard readiness={readiness} freezeFrame={freezeFrame} />
 
       {/* Hallazgos y Diagnósticos Correlacionados */}
       <View style={styles.section}>

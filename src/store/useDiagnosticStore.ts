@@ -32,7 +32,9 @@ import type {
   TransportType,
 } from '../transport';
 import type {
+  FreezeFrameSnapshot,
   LiveTelemetrySnapshot,
+  ReadinessReport,
   SimulatorScenarioId,
 } from '../types/obd';
 
@@ -57,6 +59,8 @@ export interface DiagnosticStoreState {
   telemetryHistory: TelemetryChartPoint[];
   isLivePolling: boolean;
   report: DiagnosticReport | null;
+  readiness: ReadinessReport | null;
+  freezeFrame: FreezeFrameSnapshot | null;
 
   // Estado del escáner Bluetooth BLE
   isScanningBle: boolean;
@@ -116,6 +120,8 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
   telemetryHistory: [],
   isLivePolling: false,
   report: null,
+  readiness: null,
+  freezeFrame: null,
 
   isScanningBle: false,
   discoveredBleDevices: [],
@@ -260,8 +266,12 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
     set({ isScanning: true, errorMessage: null, lastSavedEntryId: null });
     try {
       const report = await sessionService.runFullDiagnosticScan();
+      const readiness = await sessionService.readReadiness();
+      const freezeFrame = await sessionService.readFreezeFrame();
       set((state) => ({
         report,
+        readiness,
+        freezeFrame,
         telemetry: report.telemetrySnapshot,
         telemetryHistory: appendTelemetryHistory(
           state.telemetryHistory,
@@ -348,6 +358,8 @@ export const useDiagnosticStore = create<DiagnosticStoreState>((set, get) => ({
       telemetry: null,
       telemetryHistory: [],
       report: null,
+      readiness: null,
+      freezeFrame: null,
       lastSavedEntryId: null,
       errorMessage: null,
     });
